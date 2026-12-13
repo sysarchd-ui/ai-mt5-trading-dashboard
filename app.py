@@ -50,7 +50,7 @@ with st.sidebar:
     st.markdown("## ⚡ Control Center")
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
-    auto_refresh = st.toggle("🔄 Live Auto-Refresh (5s)", value=True)
+    auto_refresh = st.toggle("🔄 Live Auto-Refresh (30s)", value=True)
 
     st.divider()
     st.markdown("**Active System**")
@@ -137,6 +137,11 @@ st.markdown(
     }}
     .block-container {{
         padding-top: 1.6rem !important;
+    }}
+    div[data-testid="stHorizontalBlock"]:first-of-type > div:nth-child(2) {{
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
     }}
     section[data-testid="stSidebar"] {{
         background: {T['card_solid']};
@@ -710,7 +715,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-h_col1, h_col2, h_col3 = st.columns([2.6, 0.8, 0.9])
+h_col1, h_col2, h_col3 = st.columns([3.2, 0.65, 0.65])
 with h_col1:
     st.markdown(
         f"<div style='display:flex; align-items:center; gap:10px;'>"
@@ -945,5 +950,5 @@ with st.expander("🔍 Top Scanned Metals & Forex Pairs + Economic News Calendar
 # 12. AUTO-REFRESH LOOP
 # ==============================================================================
 if auto_refresh:
-    time.sleep(5)
+    time.sleep(30)
     st.rerun()
