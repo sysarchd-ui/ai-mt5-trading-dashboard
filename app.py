@@ -1,5 +1,5 @@
 """
-Combined Top-3 Directional Strategy — 24/7 Live Holographic Dashboard
+AI Bot Trading — 24/7 Live Holographic Dashboard
 Step 4 of 4 | Sapphire-Cyan & Gold Holographic Theme + Neural Brain Sphere Visualizer
 Project: ai-mt5-trading
 """
@@ -17,7 +17,7 @@ FIREBASE_DB_URL = "https://ai-mt5-trading-default-rtdb.asia-southeast1.firebased
 FIREBASE_BASE = FIREBASE_DB_URL.rstrip("/")
 
 st.set_page_config(
-    page_title="AI-MT5-Trading | Live Neural Terminal",
+    page_title="AI Bot Trading | Live Neural Terminal",
     page_icon="🧠",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -58,7 +58,7 @@ with st.sidebar:
         "• **Core:** Autonomous AI Engine\n"
         "• **Sync:** Real-Time Cloud Bridge\n"
         "• **Executor:** Universal MT5 EA\n"
-        "• **Strategies:** London BO + SMC FVG (1:2 RR)"
+        "• **Risk Profile:** Dynamic 1:2 RR"
     )
 
 if dark_mode:
@@ -287,8 +287,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
     regime = str(signal_data.get("market_regime", "WAITING"))
     updated = str(brain_state.get("updated_utc", "--"))
 
-    # 6 Glass Sphere Bubbles arranged in a horseshoe arch around the central Brain
-    # (Matches reference layout: bottom-left, mid-left, top-left, top-right, mid-right, bottom-right)
     cx, cy = 460, 215
     stages = [
         {"id": "scanner",    "label": "Market Scanner", "x": 150, "y": 275, "icon": "radar"},
@@ -339,11 +337,9 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
             f'fill="none" stroke="{col}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
         )
 
-    # Outer glowing orbital arch connecting all 6 spheres
     arch_d = "M 150 275 Q 150 55 460 55 Q 770 55 770 275"
     paths_svg = [
         f'<path id="outerArch" d="{arch_d}" fill="none" stroke="url(#archGrad)" stroke-width="2.4" stroke-opacity="0.75" filter="url(#glow)"/>',
-        # Dual signal orbs gliding along the outer arch
         '<circle r="4.5" fill="#00d4ff" filter="url(#glow)"><animateMotion dur="4.2s" repeatCount="indefinite"><mpath href="#outerArch"/></animateMotion></circle>',
         '<circle r="4.5" fill="#fbbf24" filter="url(#glow)"><animateMotion dur="4.2s" begin="2.1s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1"><mpath href="#outerArch"/></animateMotion></circle>',
     ]
@@ -354,7 +350,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
         is_active = (active == sid)
         is_done = (sid in completed)
 
-        # Curved fiber-optic stream from the pedestal/brain core out to each glass sphere
         pid = f"stream_{idx}"
         ctrl_x = (cx + s["x"]) // 2
         ctrl_y = cy + 68 if s["y"] > 200 else cy + 12
@@ -375,7 +370,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
             f'</circle>'
         )
 
-        # Glass Sphere styling
         rim_col = "#fbbf24" if is_active else ("#38bdf8" if is_done else "rgba(125, 211, 252, 0.65)")
         rim_w = "2.8" if is_active else "1.8"
         icon_col = "#fbbf24" if is_active else "#e0f2fe"
@@ -516,7 +510,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
               </radialGradient>
             </defs>
 
-            <!-- Holographic Emitter Pedestal at Bottom Center -->
             <g class="pedestal">
               <ellipse cx="{cx}" cy="316" rx="195" ry="28" fill="url(#pedGlow)" />
               <ellipse cx="{cx}" cy="316" rx="170" ry="22" fill="none" stroke="#00d4ff" stroke-width="1.6" stroke-opacity="0.7" stroke-dasharray="14 6"/>
@@ -524,14 +517,11 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
               <ellipse cx="{cx}" cy="316" rx="75" ry="9" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.9"/>
             </g>
 
-            <!-- Outer Arch & Fiber-Optic Streams -->
             {''.join(paths_svg)}
 
-            <!-- Glowing Brain Silhouette Outline -->
             <path d="M 385 210 C 375 170 405 136 445 138 C 460 128 495 132 512 146 C 542 152 552 188 536 218 C 525 236 502 242 480 240 L 468 272 L 456 270 L 460 238 C 428 242 394 235 385 210 Z"
                   fill="rgba(0, 212, 255, 0.10)" stroke="#00d4ff" stroke-width="1.6" stroke-opacity="0.65" filter="url(#glow)"/>
 
-            <!-- 6 Glass Sphere Stage Bubbles -->
             {''.join(nodes_svg)}
           </svg>
 
@@ -561,7 +551,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
             const rx = Math.min(w * 0.11, 95);
             const ry = Math.min(h * 0.14, 58);
 
-            // Create 42 synaptic nodes inside the central brain silhouette
             for (let i = 0; i < 42; i++) {{
               const ang = Math.random() * Math.PI * 2;
               const rad = Math.sqrt(Math.random());
@@ -592,7 +581,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
           function draw() {{
             ctx.clearRect(0, 0, w, h);
 
-            // Rising holographic light motes
             for (const st of bgStars) {{
               st.y += st.vy;
               if (st.y < 0) {{ st.y = h; st.x = Math.random() * w; }}
@@ -602,7 +590,6 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
               ctx.fill();
             }}
 
-            // Update & connect central neural brain mesh
             for (let i = 0; i < brainNodes.length; i++) {{
               const n = brainNodes[i];
               n.phase += n.speed;
@@ -694,7 +681,7 @@ with h_col1:
     st.markdown(
         f"<div style='display:flex; align-items:center; gap:10px;'>"
         f"<span class='live-dot'></span>"
-        f"<span style='font-size:1.75rem; font-weight:900; color:{T['text']};'>Combined Top-3 Directional AI</span>"
+        f"<span style='font-size:1.75rem; font-weight:900; color:{T['text']};'>AI Bot Trading</span>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -798,9 +785,9 @@ components.html(render_ai_brain_visualizer(brain_state, signal_data, T), height=
 
 
 # ==============================================================================
-# 9. TODAY'S AI-SELECTED PAIRS & REASONING (NO BRAND NAMES)
+# 9. TODAY'S AI-SELECTED PAIRS & REASONING (NO STRATEGY OR BRAND NAMES)
 # ==============================================================================
-st.markdown("<div class='section-title'>🎯 Today's AI-Selected Pairs &amp; Strategy Plan</div>", unsafe_allow_html=True)
+st.markdown("<div class='section-title'>🎯 Today's AI-Selected Pairs</div>", unsafe_allow_html=True)
 
 ai_summary = signal_data.get("ai_summary", "Waiting for the AI Scanner to publish the first live scan...")
 st.markdown(
@@ -811,15 +798,14 @@ st.markdown(
 if selected_pairs:
     p_cols = st.columns(len(selected_pairs))
     for idx, p in enumerate(selected_pairs):
-        strat = p.get("strategy", "--")
-        s_bg = T["gold"] if strat == "LONDON_BREAKOUT" else T["cyan"]
         conf = float(p.get("confidence", 75))
+        s_bg = T["gold"] if idx == 0 else T["cyan"]
         with p_cols[idx]:
             st.markdown(
                 f"<div class='pair-card' style='border-left: 5px solid {s_bg};'>"
                 f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
                 f"<span style='font-size:1.2rem; font-weight:800;'>{p.get('broker_symbol', '--')}</span>"
-                f"<span class='badge' style='background:{s_bg};'>{strat}</span>"
+                f"<span class='badge' style='background:{s_bg};'>PICK #{idx + 1}</span>"
                 f"</div>"
                 f"<div style='font-size:0.84rem; color:{T['muted']}; margin:8px 0 4px 0;'>"
                 f"Risk: <b style='color:{T['text']};'>{p.get('risk_pct', 1.0)}%</b> &nbsp;|&nbsp; "
