@@ -50,7 +50,7 @@ with st.sidebar:
     st.markdown("## ⚡ Control Center")
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
-    auto_refresh = st.toggle("🔄 Live Auto-Refresh (15s)", value=True)
+    auto_refresh = st.toggle("🔄 Live Auto-Refresh (5s)", value=True)
 
     st.divider()
     st.markdown("**Active System**")
@@ -119,7 +119,12 @@ st.markdown(
     [data-testid="stStatusWidget"],
     [data-testid="stDecoration"],
     #MainMenu,
-    footer {{
+    footer,
+    .stAppDeployButton,
+    [data-testid="manage-app-button"],
+    [data-testid="stAppDeployButton"],
+    button[title="Manage app"],
+    button[aria-label="Manage app"] {{
         display: none !important;
         visibility: hidden !important;
     }}
@@ -359,12 +364,16 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
             f'fill="none" stroke="{col}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
         )
 
+    is_working = (active != "standby")
     arch_d = "M 150 275 Q 150 55 460 55 Q 770 55 770 275"
     paths_svg = [
-        f'<path id="outerArch" d="{arch_d}" fill="none" stroke="url(#archGrad)" stroke-width="2.4" stroke-opacity="0.75" filter="url(#glow)"/>',
-        '<circle r="4.5" fill="#00d4ff" filter="url(#glow)"><animateMotion dur="4.2s" repeatCount="indefinite"><mpath href="#outerArch"/></animateMotion></circle>',
-        '<circle r="4.5" fill="#fbbf24" filter="url(#glow)"><animateMotion dur="4.2s" begin="2.1s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1"><mpath href="#outerArch"/></animateMotion></circle>',
+        f'<path id="outerArch" d="{arch_d}" fill="none" stroke="url(#archGrad)" stroke-width="2.4" stroke-opacity="{"0.75" if is_working else "0.25"}" filter="url(#glow)"/>',
     ]
+    if is_working:
+        paths_svg.extend([
+            '<circle r="4.5" fill="#00d4ff" filter="url(#glow)"><animateMotion dur="4.2s" repeatCount="indefinite"><mpath href="#outerArch"/></animateMotion></circle>',
+            '<circle r="4.5" fill="#fbbf24" filter="url(#glow)"><animateMotion dur="4.2s" begin="2.1s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1"><mpath href="#outerArch"/></animateMotion></circle>',
+        ])
 
     nodes_svg = []
     for idx, s in enumerate(stages):
@@ -382,28 +391,29 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
             f'stroke-opacity="{"0.95" if is_active else ("0.65" if is_done else "0.35")}" />'
         )
 
-        orb_col = "#fbbf24" if (is_active or idx % 2 == 1) else "#00d4ff"
-        dur = "1.3s" if is_active else ("2.1s" if is_done else "3.3s")
-        paths_svg.append(
-            f'<circle r="{"5" if is_active else "3.5"}" fill="{orb_col}" filter="url(#glow)">'
-            f'<animateMotion dur="{dur}" begin="{idx*0.3:.1f}s" repeatCount="indefinite">'
-            f'<mpath href="#{pid}"/>'
-            f'</animateMotion>'
-            f'</circle>'
-        )
+        if is_active or is_done:
+            orb_col = "#fbbf24" if is_active else "#00d4ff"
+            dur = "1.3s" if is_active else "2.4s"
+            paths_svg.append(
+                f'<circle r="{"5" if is_active else "3.5"}" fill="{orb_col}" filter="url(#glow)">'
+                f'<animateMotion dur="{dur}" begin="{idx*0.3:.1f}s" repeatCount="indefinite">'
+                f'<mpath href="#{pid}"/>'
+                f'</animateMotion>'
+                f'</circle>'
+            )
 
         rim_col = "#fbbf24" if is_active else ("#38bdf8" if is_done else "rgba(125, 211, 252, 0.65)")
         rim_w = "2.8" if is_active else "1.8"
         icon_col = "#fbbf24" if is_active else "#e0f2fe"
         lbl_col = "#fbbf24" if is_active else "#dbeafe"
-        cls = "sphere-active" if is_active else "sphere-float"
+        cls = "sphere-active" if is_active else ("sphere-float" if is_working else "")
 
         nodes_svg.append(
-            f'<g class="{cls}">'
-            f'<circle cx="{s["x"]}" cy="{s["y"]}" r="36" fill="url(#glassSphere)" stroke="{rim_col}" stroke-width="{rim_w}" filter="url(#glow)"/>'
+            f'<g id="node_{idx}" class="{cls}">'
+            f'<circle id="rim_{idx}" cx="{s["x"]}" cy="{s["y"]}" r="36" fill="url(#glassSphere)" stroke="{rim_col}" stroke-width="{rim_w}" filter="url(#glow)"/>'
             f'<path d="M {s["x"]-22} {s["y"]-18} A 28 28 0 0 1 {s["x"]+16} {s["y"]-24}" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-opacity="0.55" stroke-linecap="round"/>'
-            f'{icon_svg(s["icon"], s["x"], s["y"], icon_col)}'
-            f'<text x="{s["x"]}" y="{s["y"]+52}" text-anchor="middle" font-size="12" font-weight="700" fill="{lbl_col}">{s["label"]}</text>'
+            f'<g id="ico_{idx}">{icon_svg(s["icon"], s["x"], s["y"], icon_col)}</g>'
+            f'<text id="lbl_{idx}" x="{s["x"]}" y="{s["y"]+52}" text-anchor="middle" font-size="12" font-weight="700" fill="{lbl_col}">{s["label"]}</text>'
             f'</g>'
         )
 
@@ -549,7 +559,7 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
 
           <div class="status-bar">
             <span>⚡ <b>Live Neural Status:</b> {status_msg}</span>
-            <span style="color:#fbbf24; font-weight:700;">Active Stage: {active.upper()}</span>
+            <span id="footerStageText" style="color:#fbbf24; font-weight:700;">Active Stage: {active.upper()}</span>
           </div>
         </div>
       </div>
@@ -646,6 +656,8 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
             requestAnimationFrame(draw);
           }}
           draw();
+
+
         }})();
       </script>
     </body>
@@ -698,7 +710,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-h_col1, h_col2 = st.columns([3, 1])
+h_col1, h_col2, h_col3 = st.columns([2.6, 0.8, 0.9])
 with h_col1:
     st.markdown(
         f"<div style='display:flex; align-items:center; gap:10px;'>"
@@ -709,9 +721,14 @@ with h_col1:
     )
     st.caption(f"Broker: **{broker}** | EA Status: **{ea_status}** | Last MT5 Sync: `{telemetry.get('updated_utc', '--')}`")
 with h_col2:
+    top_dark = st.toggle("🌙 Dark / Light", value=st.session_state.dark_mode, key="top_theme_toggle")
+    if top_dark != st.session_state.dark_mode:
+        st.session_state.dark_mode = top_dark
+        st.rerun()
+with h_col3:
     st.markdown(
-        f"<div style='text-align:right; padding-top:8px;'>"
-        f"<span class='badge' style='background:linear-gradient(90deg, {T['cyan']}, {T['gold']}); font-size:0.86rem; padding:7px 16px;'>"
+        f"<div style='text-align:right; padding-top:6px;'>"
+        f"<span class='badge' style='background:linear-gradient(90deg, {T['cyan']}, {T['gold']}); font-size:0.84rem; padding:7px 15px;'>"
         f"REGIME: {regime_val}</span></div>",
         unsafe_allow_html=True,
     )
@@ -928,5 +945,5 @@ with st.expander("🔍 Top Scanned Metals & Forex Pairs + Economic News Calendar
 # 12. AUTO-REFRESH LOOP
 # ==============================================================================
 if auto_refresh:
-    time.sleep(15)
+    time.sleep(5)
     st.rerun()
