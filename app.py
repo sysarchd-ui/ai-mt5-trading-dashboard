@@ -785,7 +785,7 @@ with k7:
         f"<div class='kpi-label'>🏔️ Max Drawdown</div>"
         f"<div class='kpi-value'>{max_dd:.2f}%</div>"
         f"<div class='prog-bg'><div class='prog-fill' style='width:{mdd_bar:.1f}%; background:linear-gradient(90deg,{T['gold']},{T['red']});'></div></div>"
-        f"<div class='kpi-sub'>Session peak-to-trough</div></div>",
+        f"<div class='kpi-sub'>Account peak-to-trough</div></div>",
         unsafe_allow_html=True,
     )
 with k8:
