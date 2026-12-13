@@ -870,45 +870,31 @@ with t_col1:
         st.caption("No open positions on MT5 right now.")
 
 with t_col2:
-    st.markdown("<div class='section-title'>🧾 Individual Closed Trades</div>", unsafe_allow_html=True)
     closed_trades = telemetry.get("recent_closed") or []
+    st.markdown(
+        f"<div class='section-title'>🧾 Individual Closed Trades ({len(closed_trades)})</div>",
+        unsafe_allow_html=True,
+    )
     if closed_trades:
-        src_filter = st.radio(
-            "Filter history",
-            ["All", "AI Bot", "Manual / Other"],
-            horizontal=True,
-            label_visibility="collapsed",
-        )
-        filtered_closed = [
-            cl for cl in closed_trades
-            if src_filter == "All" or cl.get("source", "Manual / Other") == src_filter
-        ]
-        if filtered_closed:
-            with st.container(height=360):
-                for cl in filtered_closed:
-                    prof = float(cl.get("profit", 0.0))
-                    p_col = T["profit"] if prof >= 0 else T["red"]
-                    d_col = T["profit"] if cl.get("direction") == "BUY" else T["red"]
-                    src_lbl = cl.get("source", "")
-                    src_col = T["cyan"] if src_lbl == "AI Bot" else T["gold"]
-                    tkt = cl.get("ticket", "")
-                    prc = cl.get("price", "")
-                    tkt_txt = f"#{tkt} · " if tkt else ""
-                    prc_txt = f" · @ {prc}" if prc != "" else ""
-                    src_badge = f" <span class='badge' style='background:{src_col}; padding:2px 7px; font-size:0.66rem;'>{src_lbl}</span>" if src_lbl else ""
-                    st.markdown(
-                        f"<div class='trade-row'>"
-                        f"<div><b>{cl.get('symbol')}</b> "
-                        f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{cl.get('direction')}</span>"
-                        f"{src_badge} "
-                        f"<span style='color:{T['muted']};'>{cl.get('lots')} lots</span><br>"
-                        f"<span style='font-size:0.75rem; color:{T['muted']};'>{tkt_txt}{cl.get('time', '')}{prc_txt}</span></div>"
-                        f"<div style='text-align:right; font-weight:800; color:{p_col};'>{prof:+,.2f} {currency}</div>"
-                        f"</div>",
-                        unsafe_allow_html=True,
-                    )
-        else:
-            st.caption(f"No closed trades matching '{src_filter}'.")
+        with st.container(height=380):
+            for cl in closed_trades:
+                prof = float(cl.get("profit", 0.0))
+                p_col = T["profit"] if prof >= 0 else T["red"]
+                d_col = T["profit"] if cl.get("direction") == "BUY" else T["red"]
+                tkt = cl.get("ticket", "")
+                prc = cl.get("price", "")
+                tkt_txt = f"#{tkt} · " if tkt else ""
+                prc_txt = f" · @ {prc}" if prc != "" else ""
+                st.markdown(
+                    f"<div class='trade-row'>"
+                    f"<div><b>{cl.get('symbol')}</b> "
+                    f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{cl.get('direction')}</span> "
+                    f"<span style='color:{T['muted']};'>{cl.get('lots')} lots</span><br>"
+                    f"<span style='font-size:0.75rem; color:{T['muted']};'>{tkt_txt}{cl.get('time', '')}{prc_txt}</span></div>"
+                    f"<div style='text-align:right; font-weight:800; color:{p_col};'>{prof:+,.2f} {currency}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
     else:
         st.caption("No closed trade history recorded yet.")
 
