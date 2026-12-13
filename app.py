@@ -1,12 +1,10 @@
 """
-Combined Top-3 Directional Strategy — 24/7 Live Streamlit Dashboard (Kinetic Edition)
-Step 4 of 4 | Dark/Light Mode + Neon Telemetry + Animated Neural AI Brain Canvas
-Firebase Project: ai-mt5-trading
+Combined Top-3 Directional Strategy — 24/7 Live Holographic Dashboard
+Step 4 of 4 | Sapphire-Cyan & Gold Holographic Theme + Neural Brain Sphere Visualizer
+Project: ai-mt5-trading
 """
 
-import json
 import time
-from datetime import datetime, timezone
 import pandas as pd
 import requests
 import streamlit as st
@@ -19,7 +17,7 @@ FIREBASE_DB_URL = "https://ai-mt5-trading-default-rtdb.asia-southeast1.firebased
 FIREBASE_BASE = FIREBASE_DB_URL.rstrip("/")
 
 st.set_page_config(
-    page_title="AI-MT5-Trading | Combined Top-3 Live Terminal",
+    page_title="AI-MT5-Trading | Live Neural Terminal",
     page_icon="🧠",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -27,10 +25,10 @@ st.set_page_config(
 
 
 # ==============================================================================
-# 2. FIREBASE DATA FETCHER
+# 2. DATA FETCHER
 # ==============================================================================
 def fb_get(path: str) -> dict:
-    """Fetches a JSON node from Firebase Realtime Database."""
+    """Fetches a JSON node from the cloud database."""
     url = f"{FIREBASE_BASE}/{path.lstrip('/')}.json"
     try:
         resp = requests.get(url, timeout=8)
@@ -43,7 +41,7 @@ def fb_get(path: str) -> dict:
 
 
 # ==============================================================================
-# 3. THEME STATE & VIBRANT DARK / LIGHT PALETTES
+# 3. THEME STATE & HOLOGRAPHIC SAPPHIRE / GOLD PALETTE
 # ==============================================================================
 if "dark_mode" not in st.session_state:
     st.session_state.dark_mode = True
@@ -53,55 +51,57 @@ with st.sidebar:
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
     auto_refresh = st.toggle("🔄 Live Auto-Refresh (15s)", value=True)
-    if st.button("🚀 Force Sync Now", use_container_width=True):
-        st.rerun()
 
     st.divider()
-    st.markdown("**Active Engine**")
+    st.markdown("**Active System**")
     st.caption(
-        "• **AI Brain:** Gemini 2.5 Flash\n"
-        "• **Cloud Bridge:** `ai-mt5-trading`\n"
-        "• **Executor:** Universal MQL5 EA\n"
+        "• **Core:** Autonomous AI Engine\n"
+        "• **Sync:** Real-Time Cloud Bridge\n"
+        "• **Executor:** Universal MT5 EA\n"
         "• **Strategies:** London BO + SMC FVG (1:2 RR)"
     )
 
 if dark_mode:
     T = {
-        "bg": "#060913",
-        "bg_grad": "radial-gradient(circle at 15% 10%, #111c3a 0%, #060913 55%, #090d1a 100%)",
-        "card": "rgba(17, 25, 46, 0.88)",
-        "card_solid": "#11192e",
-        "card_alt": "#16223f",
-        "border": "rgba(56, 189, 248, 0.22)",
-        "text": "#f8fafc",
-        "muted": "#94a3b8",
-        "accent": "#38bdf8",
-        "purple": "#a855f7",
-        "green": "#10b981",
-        "red": "#f43f5e",
-        "amber": "#f59e0b",
-        "pink": "#ec4899",
-        "svg_bg": "#080d1a",
-        "ticker_bg": "linear-gradient(90deg, rgba(16,185,129,0.14), rgba(56,189,248,0.16), rgba(168,85,247,0.14))",
+        "bg": "#030a18",
+        "bg_grad": "radial-gradient(circle at 50% 18%, #0c2754 0%, #051129 48%, #020712 100%)",
+        "card": "rgba(8, 24, 54, 0.72)",
+        "card_solid": "#071633",
+        "card_alt": "rgba(12, 34, 74, 0.85)",
+        "border": "rgba(56, 189, 248, 0.30)",
+        "border_gold": "rgba(251, 191, 36, 0.42)",
+        "text": "#f0f7ff",
+        "muted": "#8fb3d9",
+        "cyan": "#00d4ff",
+        "cyan_soft": "rgba(0, 212, 255, 0.25)",
+        "gold": "#fbbf24",
+        "gold_soft": "rgba(251, 191, 36, 0.28)",
+        "green": "#22d3ee",
+        "profit": "#34d399",
+        "red": "#fb7185",
+        "svg_bg": "radial-gradient(circle at 50% 58%, #0c2b5e 0%, #05132e 55%, #020917 100%)",
+        "ticker_bg": "linear-gradient(90deg, rgba(0,212,255,0.12), rgba(14,165,233,0.18), rgba(251,191,36,0.12))",
     }
 else:
     T = {
-        "bg": "#eef4fc",
-        "bg_grad": "radial-gradient(circle at 15% 10%, #dbeafe 0%, #eef4fc 55%, #f5f3ff 100%)",
-        "card": "rgba(255, 255, 255, 0.92)",
+        "bg": "#e8f2fc",
+        "bg_grad": "radial-gradient(circle at 50% 15%, #dbeafe 0%, #edf4fc 55%, #f8fafc 100%)",
+        "card": "rgba(255, 255, 255, 0.82)",
         "card_solid": "#ffffff",
-        "card_alt": "#f1f5f9",
-        "border": "rgba(14, 165, 233, 0.24)",
-        "text": "#0f172a",
-        "muted": "#475569",
-        "accent": "#0284c7",
-        "purple": "#7c3aed",
-        "green": "#059669",
+        "card_alt": "rgba(241, 247, 255, 0.95)",
+        "border": "rgba(2, 132, 199, 0.28)",
+        "border_gold": "rgba(217, 119, 6, 0.38)",
+        "text": "#0b1e3b",
+        "muted": "#47668a",
+        "cyan": "#0284c7",
+        "cyan_soft": "rgba(2, 132, 199, 0.18)",
+        "gold": "#d97706",
+        "gold_soft": "rgba(217, 119, 6, 0.20)",
+        "green": "#0ea5e9",
+        "profit": "#059669",
         "red": "#e11d48",
-        "amber": "#d97706",
-        "pink": "#db2777",
-        "svg_bg": "#f8fafc",
-        "ticker_bg": "linear-gradient(90deg, rgba(5,150,105,0.10), rgba(2,132,199,0.12), rgba(124,58,237,0.10))",
+        "svg_bg": "radial-gradient(circle at 50% 58%, #0f346e 0%, #071d42 60%, #041129 100%)",
+        "ticker_bg": "linear-gradient(90deg, rgba(2,132,199,0.10), rgba(56,189,248,0.16), rgba(217,119,6,0.10))",
     }
 
 st.markdown(
@@ -112,21 +112,21 @@ st.markdown(
         color: {T['text']};
     }}
     section[data-testid="stSidebar"] {{
-        background-color: {T['card_solid']};
+        background: {T['card_solid']};
         border-right: 1px solid {T['border']};
     }}
     section[data-testid="stSidebar"] * {{
         color: {T['text']} !important;
     }}
     @keyframes pulseBeacon {{
-        0%, 100% {{ transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(16,185,129,0.7); }}
-        50% {{ transform: scale(1.2); opacity: 0.85; box-shadow: 0 0 0 8px rgba(16,185,129,0); }}
+        0%, 100% {{ transform: scale(1); box-shadow: 0 0 0 0 {T['cyan_soft']}; }}
+        50% {{ transform: scale(1.22); box-shadow: 0 0 0 9px rgba(0,212,255,0); }}
     }}
     @keyframes tickerScroll {{
         0% {{ transform: translateX(0%); }}
         100% {{ transform: translateX(-50%); }}
     }}
-    @keyframes gradientShift {{
+    @keyframes shimmerBar {{
         0% {{ background-position: 0% 50%; }}
         50% {{ background-position: 100% 50%; }}
         100% {{ background-position: 0% 50%; }}
@@ -136,24 +136,25 @@ st.markdown(
         width: 10px;
         height: 10px;
         border-radius: 50%;
-        background: {T['green']};
-        margin-right: 8px;
-        animation: pulseBeacon 1.6s infinite;
+        background: {T['cyan']};
+        margin-right: 6px;
+        animation: pulseBeacon 1.8s infinite;
     }}
     .ticker-wrap {{
         width: 100%;
         overflow: hidden;
         background: {T['ticker_bg']};
         border: 1px solid {T['border']};
-        border-radius: 12px;
+        border-radius: 999px;
         padding: 8px 0;
-        margin-bottom: 14px;
+        margin-bottom: 16px;
         white-space: nowrap;
+        backdrop-filter: blur(10px);
     }}
     .ticker-track {{
         display: inline-block;
-        animation: tickerScroll 26s linear infinite;
-        font-size: 0.86rem;
+        animation: tickerScroll 28s linear infinite;
+        font-size: 0.85rem;
         font-weight: 600;
         color: {T['text']};
     }}
@@ -163,31 +164,32 @@ st.markdown(
     .kpi-card {{
         position: relative;
         background: {T['card']};
-        backdrop-filter: blur(10px);
+        backdrop-filter: blur(14px);
         border: 1px solid {T['border']};
-        border-radius: 16px;
+        border-radius: 18px;
         padding: 16px 18px;
         margin-bottom: 12px;
         overflow: hidden;
-        transition: transform 0.22s ease, box-shadow 0.22s ease;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        box-shadow: 0 8px 24px rgba(0, 12, 36, 0.22);
     }}
     .kpi-card:hover {{
         transform: translateY(-3px);
-        box-shadow: 0 10px 26px rgba(56, 189, 248, 0.18);
+        border-color: {T['cyan']};
+        box-shadow: 0 12px 28px {T['cyan_soft']};
     }}
     .kpi-bar {{
         position: absolute;
         top: 0; left: 0; right: 0;
-        height: 4px;
+        height: 3px;
         background-size: 200% 200%;
-        animation: gradientShift 4s ease infinite;
+        animation: shimmerBar 4s ease infinite;
     }}
     .kpi-label {{
-        font-size: 0.74rem;
+        font-size: 0.73rem;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.09em;
         color: {T['muted']};
         margin-bottom: 6px;
     }}
@@ -206,7 +208,7 @@ st.markdown(
         width: 100%;
         height: 6px;
         border-radius: 999px;
-        background: {T['card_alt']};
+        background: rgba(148, 163, 184, 0.18);
         margin-top: 8px;
         overflow: hidden;
     }}
@@ -217,42 +219,56 @@ st.markdown(
     }}
     .pair-card {{
         background: {T['card']};
+        backdrop-filter: blur(14px);
         border: 1px solid {T['border']};
-        border-radius: 14px;
-        padding: 15px 17px;
+        border-radius: 16px;
+        padding: 16px 18px;
         margin-bottom: 10px;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.1);
-        transition: transform 0.2s ease;
+        box-shadow: 0 8px 22px rgba(0, 12, 36, 0.18);
+        transition: transform 0.2s ease, border-color 0.2s ease;
     }}
     .pair-card:hover {{
         transform: translateY(-2px);
+        border-color: {T['gold']};
     }}
     .badge {{
         display: inline-block;
-        padding: 4px 11px;
+        padding: 4px 12px;
         border-radius: 999px;
-        font-size: 0.74rem;
+        font-size: 0.73rem;
         font-weight: 800;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.05em;
         color: #ffffff;
     }}
     .section-title {{
-        font-size: 1.15rem;
+        font-size: 1.12rem;
         font-weight: 800;
         color: {T['text']};
         margin: 16px 0 10px 0;
-        letter-spacing: 0.01em;
+        letter-spacing: 0.02em;
     }}
     .trade-row {{
         display: flex;
         justify-content: space-between;
         align-items: center;
         background: {T['card']};
+        backdrop-filter: blur(12px);
         border: 1px solid {T['border']};
-        border-radius: 12px;
-        padding: 10px 14px;
+        border-radius: 14px;
+        padding: 11px 15px;
         margin-bottom: 8px;
         font-size: 0.86rem;
+    }}
+    .ai-reason-box {{
+        background: {T['card']};
+        backdrop-filter: blur(12px);
+        border: 1px solid {T['border']};
+        border-left: 4px solid {T['cyan']};
+        border-radius: 14px;
+        padding: 13px 16px;
+        margin-bottom: 14px;
+        font-size: 0.92rem;
+        color: {T['text']};
     }}
     </style>
     """,
@@ -261,7 +277,7 @@ st.markdown(
 
 
 # ==============================================================================
-# 4. KINETIC NEURAL "AI BRAIN & SIGNAL BUBBLES" VISUALIZER (CANVAS + SVG)
+# 4. HOLOGRAPHIC NEURAL "AI BRAIN & SIGNAL BUBBLES" VISUALIZER
 # ==============================================================================
 def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict) -> str:
     active = str(brain_state.get("active_stage", "standby")).lower()
@@ -271,104 +287,107 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
     regime = str(signal_data.get("market_regime", "WAITING"))
     updated = str(brain_state.get("updated_utc", "--"))
 
-    # Each stage bubble has its own vibrant signature color
+    # 6 Glass Sphere Bubbles arranged in a horseshoe arch around the central Brain
+    # (Matches reference layout: bottom-left, mid-left, top-left, top-right, mid-right, bottom-right)
+    cx, cy = 460, 215
     stages = [
-        {"id": "scanner",    "label": "Metal & FX",    "sub": "Scanner",   "x": 165, "y": 84,  "col": "#06b6d4"},
-        {"id": "volatility", "label": "Volatility",    "sub": "Filter",    "x": 460, "y": 54,  "col": "#a855f7"},
-        {"id": "news",       "label": "News Guard",    "sub": "Calendar",  "x": 755, "y": 84,  "col": "#f59e0b"},
-        {"id": "selector",   "label": "Pair Selector", "sub": "Gemini AI", "x": 755, "y": 278, "col": "#10b981"},
-        {"id": "risk",       "label": "Risk Engine",   "sub": "1:2 RR",    "x": 460, "y": 308, "col": "#f43f5e"},
-        {"id": "executor",   "label": "MT5 Executor",  "sub": "Live EA",   "x": 165, "y": 278, "col": "#3b82f6"},
+        {"id": "scanner",    "label": "Market Scanner", "x": 150, "y": 275, "icon": "radar"},
+        {"id": "volatility", "label": "Volatility",     "x": 185, "y": 165, "icon": "wave"},
+        {"id": "news",       "label": "News Guard",     "x": 310, "y": 78,  "icon": "news"},
+        {"id": "selector",   "label": "Pair Selector",  "x": 610, "y": 78,  "icon": "target"},
+        {"id": "risk",       "label": "Risk Engine",    "x": 735, "y": 165, "icon": "shield"},
+        {"id": "executor",   "label": "MT5 Executor",   "x": 770, "y": 275, "icon": "chart"},
     ]
 
-    cx, cy = 460, 181
-    paths_svg = []
+    def icon_svg(kind: str, x: int, y: int, col: str) -> str:
+        if kind == "radar":
+            return (
+                f'<circle cx="{x}" cy="{y}" r="14" fill="none" stroke="{col}" stroke-width="1.8"/>'
+                f'<circle cx="{x}" cy="{y}" r="7" fill="none" stroke="{col}" stroke-width="1.4" stroke-opacity="0.7"/>'
+                f'<line x1="{x}" y1="{y}" x2="{x+10}" y2="{y-10}" stroke="{col}" stroke-width="2" stroke-linecap="round"/>'
+            )
+        if kind == "wave":
+            return (
+                f'<path d="M {x-15} {y+2} L {x-8} {y+2} L {x-3} {y-11} L {x+3} {y+11} L {x+8} {y-4} L {x+15} {y-4}" '
+                f'fill="none" stroke="{col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+        if kind == "news":
+            return (
+                f'<rect x="{x-13}" y="{y-11}" width="26" height="22" rx="4" fill="none" stroke="{col}" stroke-width="1.8"/>'
+                f'<line x1="{x-8}" y1="{y-4}" x2="{x+8}" y2="{y-4}" stroke="{col}" stroke-width="1.8"/>'
+                f'<line x1="{x-8}" y1="{y+2}" x2="{x+8}" y2="{y+2}" stroke="{col}" stroke-width="1.8"/>'
+                f'<line x1="{x-8}" y1="{y+7}" x2="{x+2}" y2="{y+7}" stroke="{col}" stroke-width="1.8"/>'
+            )
+        if kind == "target":
+            return (
+                f'<circle cx="{x}" cy="{y}" r="13" fill="none" stroke="{col}" stroke-width="1.8"/>'
+                f'<circle cx="{x}" cy="{y}" r="5" fill="{col}"/>'
+                f'<line x1="{x}" y1="{y-17}" x2="{x}" y2="{y-10}" stroke="{col}" stroke-width="1.8"/>'
+                f'<line x1="{x}" y1="{y+10}" x2="{x}" y2="{y+17}" stroke="{col}" stroke-width="1.8"/>'
+                f'<line x1="{x-17}" y1="{y}" x2="{x-10}" y2="{y}" stroke="{col}" stroke-width="1.8"/>'
+                f'<line x1="{x+10}" y1="{y}" x2="{x+17}" y2="{y}" stroke="{col}" stroke-width="1.8"/>'
+            )
+        if kind == "shield":
+            return (
+                f'<path d="M {x} {y-15} L {x+13} {y-9} V {y+1} C {x+13} {y+9} {x} {y+15} {x} {y+15} '
+                f'C {x} {y+15} {x-13} {y+9} {x-13} {y+1} V {y-9} Z" fill="none" stroke="{col}" stroke-width="1.8"/>'
+                f'<path d="M {x-5} {y} L {x-1} {y+4} L {x+6} {y-4}" fill="none" stroke="{col}" stroke-width="1.8" stroke-linecap="round"/>'
+            )
+        return (
+            f'<rect x="{x-14}" y="{y-11}" width="28" height="22" rx="3" fill="none" stroke="{col}" stroke-width="1.8"/>'
+            f'<path d="M {x-9} {y+5} L {x-2} {y-2} L {x+3} {y+2} L {x+10} {y-6}" '
+            f'fill="none" stroke="{col}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+        )
+
+    # Outer glowing orbital arch connecting all 6 spheres
+    arch_d = "M 150 275 Q 150 55 460 55 Q 770 55 770 275"
+    paths_svg = [
+        f'<path id="outerArch" d="{arch_d}" fill="none" stroke="url(#archGrad)" stroke-width="2.4" stroke-opacity="0.75" filter="url(#glow)"/>',
+        # Dual signal orbs gliding along the outer arch
+        '<circle r="4.5" fill="#00d4ff" filter="url(#glow)"><animateMotion dur="4.2s" repeatCount="indefinite"><mpath href="#outerArch"/></animateMotion></circle>',
+        '<circle r="4.5" fill="#fbbf24" filter="url(#glow)"><animateMotion dur="4.2s" begin="2.1s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1"><mpath href="#outerArch"/></animateMotion></circle>',
+    ]
+
     nodes_svg = []
-
-    # Outer ring connections between sequential agent bubbles (handoff arcs)
-    for idx in range(len(stages)):
-        a = stages[idx]
-        b = stages[(idx + 1) % len(stages)]
-        ring_id = f"ringPath_{idx}"
-        paths_svg.append(
-            f'<path id="{ring_id}" d="M {a["x"]} {a["y"]} Q {(a["x"]+b["x"])//2} {(a["y"]+b["y"])//2 - 12} {b["x"]} {b["y"]}" '
-            f'stroke="{a["col"]}" stroke-opacity="0.28" stroke-width="1.6" stroke-dasharray="4 6" fill="none" class="flow-line"/>'
-        )
-        paths_svg.append(
-            f'<circle r="3.5" fill="{b["col"]}" filter="url(#glow)">'
-            f'<animateMotion dur="3.2s" begin="{idx * 0.45:.2f}s" repeatCount="indefinite">'
-            f'<mpath href="#{ring_id}"/>'
-            f'</animateMotion>'
-            f'</circle>'
-        )
-
     for idx, s in enumerate(stages):
         sid = s["id"]
-        scol = s["col"]
         is_active = (active == sid)
         is_done = (sid in completed)
-        is_standby = (active == "standby")
 
-        if is_active:
-            fill = scol
-            stroke = "#ffffff"
-            txt_col = "#ffffff"
-            sub_col = "rgba(255,255,255,0.9)"
-            cls = "active-bubble"
-            line_opacity = "0.95"
-            line_w = "2.8"
-            dur = "1.1s"
-        elif is_done:
-            fill = theme["card_alt"]
-            stroke = scol
-            txt_col = theme["text"]
-            sub_col = scol
-            cls = "done-bubble"
-            line_opacity = "0.75"
-            line_w = "2.2"
-            dur = "2.0s"
-        else:
-            fill = theme["card_solid"]
-            stroke = scol
-            txt_col = theme["text"]
-            sub_col = theme["muted"]
-            cls = "idle-bubble"
-            line_opacity = "0.42"
-            line_w = "1.6"
-            dur = "3.4s"
-
-        pid = f"sigPath_{idx}"
+        # Curved fiber-optic stream from the pedestal/brain core out to each glass sphere
+        pid = f"stream_{idx}"
+        ctrl_x = (cx + s["x"]) // 2
+        ctrl_y = cy + 68 if s["y"] > 200 else cy + 12
         paths_svg.append(
-            f'<path id="{pid}" d="M {cx} {cy} L {s["x"]} {s["y"]}" '
-            f'stroke="{scol}" stroke-width="{line_w}" stroke-dasharray="6 6" '
-            f'stroke-opacity="{line_opacity}" fill="none" class="flow-line"/>'
+            f'<path id="{pid}" d="M {cx} {cy+62} Q {ctrl_x} {ctrl_y} {s["x"]} {s["y"]+34}" '
+            f'fill="none" stroke="{"#fbbf24" if is_active else "#00d4ff"}" '
+            f'stroke-width="{"2.4" if is_active else "1.4"}" '
+            f'stroke-opacity="{"0.95" if is_active else ("0.65" if is_done else "0.35")}" />'
         )
-        # Dual signal pulses (outbound + return pulse)
+
+        orb_col = "#fbbf24" if (is_active or idx % 2 == 1) else "#00d4ff"
+        dur = "1.3s" if is_active else ("2.1s" if is_done else "3.3s")
         paths_svg.append(
-            f'<circle r="5.5" fill="{scol}" filter="url(#glow)">'
-            f'<animateMotion dur="{dur}" begin="{idx * 0.2:.2f}s" repeatCount="indefinite">'
+            f'<circle r="{"5" if is_active else "3.5"}" fill="{orb_col}" filter="url(#glow)">'
+            f'<animateMotion dur="{dur}" begin="{idx*0.3:.1f}s" repeatCount="indefinite">'
             f'<mpath href="#{pid}"/>'
             f'</animateMotion>'
             f'</circle>'
         )
-        if is_active or is_done:
-            paths_svg.append(
-                f'<circle r="3.5" fill="#ffffff" filter="url(#glow)">'
-                f'<animateMotion dur="{dur}" begin="{idx * 0.2 + 0.55:.2f}s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1">'
-                f'<mpath href="#{pid}"/>'
-                f'</animateMotion>'
-                f'</circle>'
-            )
+
+        # Glass Sphere styling
+        rim_col = "#fbbf24" if is_active else ("#38bdf8" if is_done else "rgba(125, 211, 252, 0.65)")
+        rim_w = "2.8" if is_active else "1.8"
+        icon_col = "#fbbf24" if is_active else "#e0f2fe"
+        lbl_col = "#fbbf24" if is_active else "#dbeafe"
+        cls = "sphere-active" if is_active else "sphere-float"
 
         nodes_svg.append(
-            f'<g class="{cls}" style="--glow:{scol};">'
-            f'<rect x="{s["x"] - 76}" y="{s["y"] - 31}" width="152" height="62" rx="31" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="2.2" />'
-            f'<circle cx="{s["x"] - 54}" cy="{s["y"]}" r="5" fill="{"#ffffff" if is_active else scol}" />'
-            f'<text x="{s["x"] + 6}" y="{s["y"] - 6}" text-anchor="middle" '
-            f'font-size="13.5" font-weight="800" fill="{txt_col}">{s["label"]}</text>'
-            f'<text x="{s["x"] + 6}" y="{s["y"] + 14}" text-anchor="middle" '
-            f'font-size="11.5" font-weight="600" fill="{sub_col}">{s["sub"]}</text>'
+            f'<g class="{cls}">'
+            f'<circle cx="{s["x"]}" cy="{s["y"]}" r="36" fill="url(#glassSphere)" stroke="{rim_col}" stroke-width="{rim_w}" filter="url(#glow)"/>'
+            f'<path d="M {s["x"]-22} {s["y"]-18} A 28 28 0 0 1 {s["x"]+16} {s["y"]-24}" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-opacity="0.55" stroke-linecap="round"/>'
+            f'{icon_svg(s["icon"], s["x"], s["y"], icon_col)}'
+            f'<text x="{s["x"]}" y="{s["y"]+52}" text-anchor="middle" font-size="12" font-weight="700" fill="{lbl_col}">{s["label"]}</text>'
             f'</g>'
         )
 
@@ -385,206 +404,236 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
         background: transparent;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }}
-      .brain-wrap {{
+      .holo-wrap {{
         position: relative;
         background: {theme['svg_bg']};
-        border: 1px solid {theme['border']};
-        border-radius: 18px;
-        padding: 14px 16px 12px 16px;
-        color: {theme['text']};
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        border-radius: 20px;
+        padding: 14px 18px 12px 18px;
+        color: #f0f7ff;
         overflow: hidden;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+        box-shadow: 0 14px 38px rgba(0, 12, 36, 0.45);
       }}
-      #neuralBg {{
+      #brainMesh {{
         position: absolute;
         top: 0; left: 0;
         width: 100%; height: 100%;
         z-index: 0;
-        opacity: 0.48;
         pointer-events: none;
       }}
-      .brain-content {{
+      .holo-content {{
         position: relative;
         z-index: 1;
       }}
-      .brain-hdr {{
+      .holo-hdr {{
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }}
-      .brain-title {{
+      .holo-title {{
         font-size: 16px;
         font-weight: 800;
-        background: linear-gradient(90deg, {theme['accent']}, {theme['purple']}, {theme['green']});
+        background: linear-gradient(90deg, #38bdf8, #e0f2fe, #fbbf24);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
       }}
-      .brain-meta {{
+      .holo-meta {{
         font-size: 12px;
-        color: {theme['muted']};
+        color: #93c5fd;
       }}
       .status-bar {{
-        background: {theme['card_alt']};
-        border: 1px solid {theme['border']};
-        border-radius: 10px;
-        padding: 8px 14px;
+        background: rgba(6, 20, 48, 0.82);
+        border: 1px solid rgba(56, 189, 248, 0.30);
+        border-radius: 12px;
+        padding: 9px 14px;
         font-size: 13px;
         margin-top: 4px;
         display: flex;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 8px;
+        color: #e0f2fe;
       }}
-      @keyframes dashFlow {{
-        to {{ stroke-dashoffset: -24; }}
-      }}
-      .flow-line {{
-        animation: dashFlow 1.1s linear infinite;
-      }}
-      @keyframes spinSlow {{
-        from {{ transform: rotate(0deg); }}
-        to {{ transform: rotate(360deg); }}
-      }}
-      @keyframes spinRev {{
-        from {{ transform: rotate(360deg); }}
-        to {{ transform: rotate(0deg); }}
-      }}
-      @keyframes brainPulse {{
-        0%, 100% {{ transform: scale(1); }}
-        50% {{ transform: scale(1.06); }}
-      }}
-      .orbit-1 {{
-        transform-origin: {cx}px {cy}px;
-        animation: spinSlow 14s linear infinite;
-      }}
-      .orbit-2 {{
-        transform-origin: {cx}px {cy}px;
-        animation: spinRev 9s linear infinite;
-      }}
-      .brain-core {{
-        transform-origin: {cx}px {cy}px;
-        animation: brainPulse 2.2s ease-in-out infinite;
-      }}
-      @keyframes activeFloat {{
+      @keyframes floatSphere {{
         0%, 100% {{ transform: translateY(0px); }}
         50% {{ transform: translateY(-4px); }}
       }}
-      .active-bubble {{
-        filter: drop-shadow(0 0 12px var(--glow));
-        animation: activeFloat 1.8s ease-in-out infinite;
+      @keyframes activeSphere {{
+        0%, 100% {{ transform: translateY(0px) scale(1); }}
+        50% {{ transform: translateY(-6px) scale(1.05); }}
       }}
-      .done-bubble {{
-        filter: drop-shadow(0 0 6px var(--glow));
+      .sphere-float {{
+        animation: floatSphere 3.6s ease-in-out infinite;
       }}
-      .idle-bubble {{
-        opacity: 0.92;
+      .sphere-active {{
+        animation: activeSphere 1.8s ease-in-out infinite;
+        filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.8));
+      }}
+      @keyframes pedPulse {{
+        0%, 100% {{ opacity: 0.72; }}
+        50% {{ opacity: 1; }}
+      }}
+      .pedestal {{
+        animation: pedPulse 2.4s ease-in-out infinite;
       }}
     </style>
     </head>
     <body>
-      <div class="brain-wrap">
-        <canvas id="neuralBg"></canvas>
-        <div class="brain-content">
-          <div class="brain-hdr">
-            <div class="brain-title">🧠 AI Brain &amp; Signal Bubbles — Live Neural Pipeline</div>
-            <div class="brain-meta">Regime: <b>{regime}</b> &nbsp;|&nbsp; {scanned_txt} &nbsp;|&nbsp; Sync: {updated}</div>
+      <div class="holo-wrap">
+        <canvas id="brainMesh"></canvas>
+        <div class="holo-content">
+          <div class="holo-hdr">
+            <div class="holo-title">🧠 AI Brain &amp; Signal Bubbles — Holographic Pipeline</div>
+            <div class="holo-meta">Regime: <b style="color:#fbbf24;">{regime}</b> &nbsp;|&nbsp; {scanned_txt} &nbsp;|&nbsp; Sync: {updated}</div>
           </div>
 
-          <svg viewBox="0 0 920 362" width="100%" height="316" xmlns="http://www.w3.org/2000/svg">
+          <svg viewBox="0 0 920 365" width="100%" height="335" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
+                <feGaussianBlur stdDeviation="3.5" result="blur"/>
                 <feMerge>
-                  <feMergeNode in="coloredBlur"/>
+                  <feMergeNode in="blur"/>
                   <feMergeNode in="SourceGraphic"/>
                 </feMerge>
               </filter>
-              <linearGradient id="brainGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#06b6d4"/>
-                <stop offset="50%" stop-color="#6366f1"/>
-                <stop offset="100%" stop-color="#a855f7"/>
+              <radialGradient id="glassSphere" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+                <stop offset="65%" stop-color="#0a2558" stop-opacity="0.68"/>
+                <stop offset="100%" stop-color="#020c21" stop-opacity="0.88"/>
+              </radialGradient>
+              <linearGradient id="archGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00d4ff"/>
+                <stop offset="50%" stop-color="#e0f2fe"/>
+                <stop offset="100%" stop-color="#fbbf24"/>
               </linearGradient>
+              <radialGradient id="pedGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#00d4ff" stop-opacity="0.85"/>
+                <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#00d4ff" stop-opacity="0"/>
+              </radialGradient>
             </defs>
 
-            {''.join(paths_svg)}
-
-            <!-- Rotating Holographic Orbital Rings -->
-            <circle cx="{cx}" cy="{cy}" r="76" fill="none" stroke="{theme['accent']}" stroke-width="1.5" stroke-dasharray="10 8" stroke-opacity="0.55" class="orbit-1"/>
-            <circle cx="{cx}" cy="{cy}" r="65" fill="none" stroke="{theme['purple']}" stroke-width="1.8" stroke-dasharray="5 7" stroke-opacity="0.7" class="orbit-2"/>
-
-            <!-- Central AI Brain Core -->
-            <g class="brain-core">
-              <circle cx="{cx}" cy="{cy}" r="54" fill="url(#brainGrad)" stroke="#ffffff" stroke-width="2.5" filter="url(#glow)" />
-              <text x="{cx}" y="{cy - 6}" text-anchor="middle" font-size="16" font-weight="900" fill="#ffffff">AI BRAIN</text>
-              <text x="{cx}" y="{cy + 14}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e0f2fe">{active.upper()}</text>
+            <!-- Holographic Emitter Pedestal at Bottom Center -->
+            <g class="pedestal">
+              <ellipse cx="{cx}" cy="316" rx="195" ry="28" fill="url(#pedGlow)" />
+              <ellipse cx="{cx}" cy="316" rx="170" ry="22" fill="none" stroke="#00d4ff" stroke-width="1.6" stroke-opacity="0.7" stroke-dasharray="14 6"/>
+              <ellipse cx="{cx}" cy="316" rx="125" ry="15" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-opacity="0.85"/>
+              <ellipse cx="{cx}" cy="316" rx="75" ry="9" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.9"/>
             </g>
 
+            <!-- Outer Arch & Fiber-Optic Streams -->
+            {''.join(paths_svg)}
+
+            <!-- Glowing Brain Silhouette Outline -->
+            <path d="M 385 210 C 375 170 405 136 445 138 C 460 128 495 132 512 146 C 542 152 552 188 536 218 C 525 236 502 242 480 240 L 468 272 L 456 270 L 460 238 C 428 242 394 235 385 210 Z"
+                  fill="rgba(0, 212, 255, 0.10)" stroke="#00d4ff" stroke-width="1.6" stroke-opacity="0.65" filter="url(#glow)"/>
+
+            <!-- 6 Glass Sphere Stage Bubbles -->
             {''.join(nodes_svg)}
           </svg>
 
           <div class="status-bar">
             <span>⚡ <b>Live Neural Status:</b> {status_msg}</span>
-            <span style="color:{theme['accent']}; font-weight:700;">Active Node: {active.upper()}</span>
+            <span style="color:#fbbf24; font-weight:700;">Active Stage: {active.upper()}</span>
           </div>
         </div>
       </div>
 
       <script>
         (function() {{
-          const canvas = document.getElementById('neuralBg');
+          const canvas = document.getElementById('brainMesh');
           const ctx = canvas.getContext('2d');
-          let w, h, pts = [];
-          const colors = ['#06b6d4', '#a855f7', '#10b981', '#f59e0b', '#3b82f6'];
+          let w, h, bgStars = [], brainNodes = [];
 
           function resize() {{
             w = canvas.width = canvas.offsetWidth;
             h = canvas.height = canvas.offsetHeight;
+            initBrainNodes();
           }}
+
+          function initBrainNodes() {{
+            brainNodes = [];
+            const bcx = w * 0.5;
+            const bcy = h * 0.52;
+            const rx = Math.min(w * 0.11, 95);
+            const ry = Math.min(h * 0.14, 58);
+
+            // Create 42 synaptic nodes inside the central brain silhouette
+            for (let i = 0; i < 42; i++) {{
+              const ang = Math.random() * Math.PI * 2;
+              const rad = Math.sqrt(Math.random());
+              const x = bcx + Math.cos(ang) * rx * rad;
+              const y = bcy + Math.sin(ang) * ry * rad;
+              brainNodes.push({{
+                bx: x, by: y, x: x, y: y,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.02 + Math.random() * 0.03,
+                gold: i % 5 === 0
+              }});
+            }}
+          }}
+
           window.addEventListener('resize', resize);
           resize();
 
-          for (let i = 0; i < 34; i++) {{
-            pts.push({{
+          for (let i = 0; i < 28; i++) {{
+            bgStars.push({{
               x: Math.random() * w,
               y: Math.random() * h,
-              vx: (Math.random() - 0.5) * 0.7,
-              vy: (Math.random() - 0.5) * 0.7,
-              r: Math.random() * 2.2 + 1.2,
-              c: colors[i % colors.length]
+              vy: -(0.15 + Math.random() * 0.35),
+              r: Math.random() * 1.8 + 0.6,
+              gold: i % 4 === 0
             }});
           }}
 
           function draw() {{
             ctx.clearRect(0, 0, w, h);
-            for (let i = 0; i < pts.length; i++) {{
-              const p = pts[i];
-              p.x += p.vx; p.y += p.vy;
-              if (p.x < 0 || p.x > w) p.vx *= -1;
-              if (p.y < 0 || p.y > h) p.vy *= -1;
 
+            // Rising holographic light motes
+            for (const st of bgStars) {{
+              st.y += st.vy;
+              if (st.y < 0) {{ st.y = h; st.x = Math.random() * w; }}
               ctx.beginPath();
-              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-              ctx.fillStyle = p.c;
+              ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+              ctx.fillStyle = st.gold ? 'rgba(251, 191, 36, 0.55)' : 'rgba(0, 212, 255, 0.55)';
               ctx.fill();
+            }}
 
-              for (let j = i + 1; j < pts.length; j++) {{
-                const q = pts[j];
-                const dist = Math.hypot(p.x - q.x, p.y - q.y);
-                if (dist < 110) {{
+            // Update & connect central neural brain mesh
+            for (let i = 0; i < brainNodes.length; i++) {{
+              const n = brainNodes[i];
+              n.phase += n.speed;
+              n.x = n.bx + Math.sin(n.phase) * 2.5;
+              n.y = n.by + Math.cos(n.phase * 1.1) * 2.5;
+            }}
+
+            for (let i = 0; i < brainNodes.length; i++) {{
+              const a = brainNodes[i];
+              for (let j = i + 1; j < brainNodes.length; j++) {{
+                const b = brainNodes[j];
+                const d = Math.hypot(a.x - b.x, a.y - b.y);
+                if (d < 46) {{
                   ctx.beginPath();
-                  ctx.moveTo(p.x, p.y);
-                  ctx.lineTo(q.x, q.y);
-                  ctx.strokeStyle = p.c;
-                  ctx.globalAlpha = (1 - dist / 110) * 0.25;
+                  ctx.moveTo(a.x, a.y);
+                  ctx.lineTo(b.x, b.y);
+                  ctx.strokeStyle = (a.gold || b.gold) ? 'rgba(251, 191, 36, 0.38)' : 'rgba(0, 212, 255, 0.42)';
                   ctx.lineWidth = 1;
                   ctx.stroke();
-                  ctx.globalAlpha = 1;
                 }}
               }}
             }}
+
+            for (const n of brainNodes) {{
+              const pulse = 0.65 + 0.35 * Math.sin(n.phase * 2);
+              ctx.beginPath();
+              ctx.arc(n.x, n.y, n.gold ? 2.6 : 2.1, 0, Math.PI * 2);
+              ctx.fillStyle = n.gold ? `rgba(251, 191, 36, ${{pulse}})` : `rgba(125, 211, 252, ${{pulse}})`;
+              ctx.fill();
+            }}
+
             requestAnimationFrame(draw);
           }}
           draw();
@@ -597,7 +646,7 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
 
 
 # ==============================================================================
-# 5. LOAD LIVE DATA FROM FIREBASE
+# 5. LOAD LIVE DATA
 # ==============================================================================
 telemetry = fb_get("mt5_telemetry")
 signal_data = fb_get("daily_signal")
@@ -625,12 +674,12 @@ selected_pairs = signal_data.get("selected_pairs") or []
 # ==============================================================================
 picks_label = ", ".join(p.get("broker_symbol", "") for p in selected_pairs) if selected_pairs else "Scanning / Standby"
 ticker_text = (
-    f"🟢 LIVE TERMINAL: {broker} &nbsp;&nbsp;|&nbsp;&nbsp; "
-    f"💰 BALANCE: {balance:,.2f} {currency} &nbsp;&nbsp;|&nbsp;&nbsp; "
-    f"📈 EQUITY: {equity:,.2f} {currency} &nbsp;&nbsp;|&nbsp;&nbsp; "
+    f"💠 TERMINAL: {broker} &nbsp;&nbsp;|&nbsp;&nbsp; "
+    f"💳 BALANCE: {balance:,.2f} {currency} &nbsp;&nbsp;|&nbsp;&nbsp; "
+    f"💎 EQUITY: {equity:,.2f} {currency} &nbsp;&nbsp;|&nbsp;&nbsp; "
     f"⚡ FLOATING P&amp;L: {float_pnl:+,.2f} {currency} &nbsp;&nbsp;|&nbsp;&nbsp; "
     f"🎯 REGIME: {regime_val} &nbsp;&nbsp;|&nbsp;&nbsp; "
-    f"🤖 AI PICKS: {picks_label} &nbsp;&nbsp;|&nbsp;&nbsp; "
+    f"🧠 AI PICKS: {picks_label} &nbsp;&nbsp;|&nbsp;&nbsp; "
     f"🛡️ MAX DD: {max_dd:.2f}% &nbsp;&nbsp;|&nbsp;&nbsp; "
     f"🏆 WIN RATE: {win_rate:.1f}% &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
 )
@@ -651,31 +700,30 @@ with h_col1:
     )
     st.caption(f"Broker: **{broker}** | EA Status: **{ea_status}** | Last MT5 Sync: `{telemetry.get('updated_utc', '--')}`")
 with h_col2:
-    badge_bg = T["green"] if regime_val == "HIGH_VOL" else (T["accent"] if regime_val == "NORMAL" else T["amber"])
     st.markdown(
         f"<div style='text-align:right; padding-top:8px;'>"
-        f"<span class='badge' style='background:linear-gradient(90deg, {badge_bg}, {T['purple']}); font-size:0.86rem; padding:7px 16px;'>"
+        f"<span class='badge' style='background:linear-gradient(90deg, {T['cyan']}, {T['gold']}); font-size:0.86rem; padding:7px 16px;'>"
         f"REGIME: {regime_val}</span></div>",
         unsafe_allow_html=True,
     )
 
 
 # ==============================================================================
-# 7. COLORFUL KPI CARDS WITH ANIMATED ACCENT BARS & PROGRESS GAUGES
+# 7. SAPPHIRE & GOLD KPI CARDS
 # ==============================================================================
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['accent']},{T['purple']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
         f"<div class='kpi-label'>💳 Balance</div>"
         f"<div class='kpi-value'>{balance:,.2f} <span style='font-size:0.95rem;color:{T['muted']};'>{currency}</span></div>"
         f"<div class='kpi-sub'>Leverage 1:{telemetry.get('leverage', '--')}</div></div>",
         unsafe_allow_html=True,
     )
 with k2:
-    eq_col = T["green"] if equity >= balance else T["red"]
+    eq_col = T["profit"] if equity >= balance else T["red"]
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{eq_col},{T['accent']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{eq_col},{T['cyan']});'></div>"
         f"<div class='kpi-label'>💎 Live Equity</div>"
         f"<div class='kpi-value' style='color:{eq_col};'>{equity:,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
         f"<div class='kpi-sub'>Peak: {float(telemetry.get('peak_equity', 0.0)):,.2f} {currency}</div></div>",
@@ -683,16 +731,16 @@ with k2:
     )
 with k3:
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['purple']},{T['pink']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},#3b82f6);'></div>"
         f"<div class='kpi-label'>🛡️ Free Margin</div>"
         f"<div class='kpi-value'>{free_margin:,.2f} <span style='font-size:0.95rem;color:{T['muted']};'>{currency}</span></div>"
         f"<div class='kpi-sub'>Open Trades: <b>{open_count}</b></div></div>",
         unsafe_allow_html=True,
     )
 with k4:
-    fp_col = T["green"] if float_pnl >= 0 else T["red"]
+    fp_col = T["profit"] if float_pnl >= 0 else T["red"]
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{fp_col},{T['amber']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{fp_col},{T['gold']});'></div>"
         f"<div class='kpi-label'>⚡ Floating P&amp;L</div>"
         f"<div class='kpi-value' style='color:{fp_col};'>{float_pnl:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
         f"<div class='kpi-sub'>Real-time unrealized</div></div>",
@@ -701,9 +749,9 @@ with k4:
 
 k5, k6, k7, k8 = st.columns(4)
 with k5:
-    rt_col = T["green"] if realized_today >= 0 else T["red"]
+    rt_col = T["profit"] if realized_today >= 0 else T["red"]
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{rt_col},{T['green']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{rt_col},{T['cyan']});'></div>"
         f"<div class='kpi-label'>💰 Realized P&amp;L (Today)</div>"
         f"<div class='kpi-value' style='color:{rt_col};'>{realized_today:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
         f"<div class='kpi-sub'>All-Time: <b>{realized_total:+,.2f} {currency}</b></div></div>",
@@ -712,7 +760,7 @@ with k5:
 with k6:
     dd_limit = float(signal_data.get("max_daily_loss_pct", 4.0))
     dd_pct_bar = min(100.0, (curr_dd / max(dd_limit, 0.1)) * 100.0)
-    dd_col = T["red"] if curr_dd >= 3.0 else (T["amber"] if curr_dd >= 1.5 else T["green"])
+    dd_col = T["red"] if curr_dd >= 3.0 else (T["gold"] if curr_dd >= 1.5 else T["cyan"])
     st.markdown(
         f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{dd_col},{T['red']});'></div>"
         f"<div class='kpi-label'>📉 Current Drawdown</div>"
@@ -724,44 +772,47 @@ with k6:
 with k7:
     mdd_bar = min(100.0, (max_dd / 10.0) * 100.0)
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['amber']},{T['red']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['gold']},{T['red']});'></div>"
         f"<div class='kpi-label'>🏔️ Max Drawdown</div>"
         f"<div class='kpi-value'>{max_dd:.2f}%</div>"
-        f"<div class='prog-bg'><div class='prog-fill' style='width:{mdd_bar:.1f}%; background:linear-gradient(90deg,{T['amber']},{T['red']});'></div></div>"
+        f"<div class='prog-bg'><div class='prog-fill' style='width:{mdd_bar:.1f}%; background:linear-gradient(90deg,{T['gold']},{T['red']});'></div></div>"
         f"<div class='kpi-sub'>Session peak-to-trough</div></div>",
         unsafe_allow_html=True,
     )
 with k8:
-    wr_col = T["green"] if win_rate >= 43.0 else T["amber"]
+    wr_col = T["profit"] if win_rate >= 43.0 else T["gold"]
     st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['green']},{T['accent']});'></div>"
+        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
         f"<div class='kpi-label'>🏆 Win Rate</div>"
         f"<div class='kpi-value' style='color:{wr_col};'>{win_rate:.1f}%</div>"
-        f"<div class='prog-bg'><div class='prog-fill' style='width:{min(100.0, win_rate):.1f}%; background:linear-gradient(90deg,{T['accent']},{T['green']});'></div></div>"
+        f"<div class='prog-bg'><div class='prog-fill' style='width:{min(100.0, win_rate):.1f}%; background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div></div>"
         f"<div class='kpi-sub'>{telemetry.get('winning_trades', 0)} / {total_closed} closed trades</div></div>",
         unsafe_allow_html=True,
     )
 
 
 # ==============================================================================
-# 8. KINETIC NEURAL "AI BRAIN & SIGNAL BUBBLES" VISUALIZER
+# 8. HOLOGRAPHIC AI BRAIN & SIGNAL BUBBLES VISUALIZER
 # ==============================================================================
-components.html(render_ai_brain_visualizer(brain_state, signal_data, T), height=420)
+components.html(render_ai_brain_visualizer(brain_state, signal_data, T), height=445)
 
 
 # ==============================================================================
-# 9. TODAY'S AI-SELECTED PAIRS & COLORFUL CONFIDENCE METERS
+# 9. TODAY'S AI-SELECTED PAIRS & REASONING (NO BRAND NAMES)
 # ==============================================================================
-st.markdown("<div class='section-title'>🎯 Today's AI-Selected Pairs &amp; Gemini Reasoning</div>", unsafe_allow_html=True)
+st.markdown("<div class='section-title'>🎯 Today's AI-Selected Pairs &amp; Strategy Plan</div>", unsafe_allow_html=True)
 
-ai_summary = signal_data.get("ai_summary", "Waiting for ai_scanner.py to publish the first scan...")
-st.info(f"**Gemini AI Reasoning:** {ai_summary}")
+ai_summary = signal_data.get("ai_summary", "Waiting for the AI Scanner to publish the first live scan...")
+st.markdown(
+    f"<div class='ai-reason-box'><b>🧠 AI Reasoning:</b> {ai_summary}</div>",
+    unsafe_allow_html=True,
+)
 
 if selected_pairs:
     p_cols = st.columns(len(selected_pairs))
     for idx, p in enumerate(selected_pairs):
         strat = p.get("strategy", "--")
-        s_bg = T["amber"] if strat == "LONDON_BREAKOUT" else T["accent"]
+        s_bg = T["gold"] if strat == "LONDON_BREAKOUT" else T["cyan"]
         conf = float(p.get("confidence", 75))
         with p_cols[idx]:
             st.markdown(
@@ -772,9 +823,9 @@ if selected_pairs:
                 f"</div>"
                 f"<div style='font-size:0.84rem; color:{T['muted']}; margin:8px 0 4px 0;'>"
                 f"Risk: <b style='color:{T['text']};'>{p.get('risk_pct', 1.0)}%</b> &nbsp;|&nbsp; "
-                f"AI Confidence: <b style='color:{T['green']};'>{conf:.0f}%</b></div>"
+                f"AI Confidence: <b style='color:{T['cyan']};'>{conf:.0f}%</b></div>"
                 f"<div class='prog-bg' style='margin-bottom:8px;'>"
-                f"<div class='prog-fill' style='width:{min(100.0, conf):.0f}%; background:linear-gradient(90deg,{s_bg},{T['green']});'></div>"
+                f"<div class='prog-fill' style='width:{min(100.0, conf):.0f}%; background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
                 f"</div>"
                 f"<div style='font-size:0.87rem;'>{p.get('reasoning', '')}</div>"
                 f"</div>",
@@ -795,8 +846,8 @@ with t_col1:
     if open_trades:
         for tr in open_trades:
             prof = float(tr.get("profit", 0.0))
-            p_col = T["green"] if prof >= 0 else T["red"]
-            d_col = T["green"] if tr.get("direction") == "BUY" else T["red"]
+            p_col = T["profit"] if prof >= 0 else T["red"]
+            d_col = T["profit"] if tr.get("direction") == "BUY" else T["red"]
             st.markdown(
                 f"<div class='trade-row'>"
                 f"<div><b>{tr.get('symbol')}</b> "
@@ -816,8 +867,8 @@ with t_col2:
     if closed_trades:
         for cl in closed_trades[:6]:
             prof = float(cl.get("profit", 0.0))
-            p_col = T["green"] if prof >= 0 else T["red"]
-            d_col = T["green"] if cl.get("direction") == "BUY" else T["red"]
+            p_col = T["profit"] if prof >= 0 else T["red"]
+            d_col = T["profit"] if cl.get("direction") == "BUY" else T["red"]
             st.markdown(
                 f"<div class='trade-row'>"
                 f"<div><b>{cl.get('symbol')}</b> "
@@ -833,9 +884,9 @@ with t_col2:
 
 
 # ==============================================================================
-# 11. SCANNER PREVIEW & FOREXFACTORY NEWS CALENDAR
+# 11. SCANNER PREVIEW & ECONOMIC NEWS CALENDAR (NO BRAND NAMES)
 # ==============================================================================
-with st.expander("🔍 Top Scanned Metals & Forex Pairs + Today's ForexFactory News", expanded=False):
+with st.expander("🔍 Top Scanned Metals & Forex Pairs + Economic News Calendar", expanded=False):
     c_scan, c_news = st.columns(2)
     with c_scan:
         st.markdown("**Top Broker Pairs Passing Volatility & Spread Filters**")
@@ -849,7 +900,7 @@ with st.expander("🔍 Top Scanned Metals & Forex Pairs + Today's ForexFactory N
         else:
             st.caption("No scan preview available yet.")
     with c_news:
-        st.markdown("**Today's High & Medium Impact News (ForexFactory)**")
+        st.markdown("**Today's High & Medium Impact Economic News**")
         news = signal_data.get("news_events") or []
         if news:
             st.dataframe(pd.DataFrame(news), use_container_width=True, hide_index=True)
