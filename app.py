@@ -50,7 +50,7 @@ with st.sidebar:
     st.markdown("## ⚡ Control Center")
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
-    auto_refresh = st.toggle("🔄 Live Auto-Refresh (30s)", value=True)
+    auto_refresh = st.toggle("🔄 Live Auto-Refresh (5s)", value=True)
 
     st.divider()
     st.markdown("**Active System**")
@@ -740,87 +740,162 @@ with h_col3:
 
 
 # ==============================================================================
-# 7. SAPPHIRE & GOLD KPI CARDS
+# 7. LIVE TELEMETRY FRAGMENT (5s AUTO-REFRESH WITHOUT FULL PAGE RELOAD)
 # ==============================================================================
-k1, k2, k3, k4 = st.columns(4)
-with k1:
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
-        f"<div class='kpi-label'>💳 Balance</div>"
-        f"<div class='kpi-value'>{balance:,.2f} <span style='font-size:0.95rem;color:{T['muted']};'>{currency}</span></div>"
-        f"<div class='kpi-sub'>Leverage 1:{telemetry.get('leverage', '--')}</div></div>",
-        unsafe_allow_html=True,
-    )
-with k2:
-    eq_col = T["profit"] if equity >= balance else T["red"]
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{eq_col},{T['cyan']});'></div>"
-        f"<div class='kpi-label'>💎 Live Equity</div>"
-        f"<div class='kpi-value' style='color:{eq_col};'>{equity:,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
-        f"<div class='kpi-sub'>Peak: {float(telemetry.get('peak_equity', 0.0)):,.2f} {currency}</div></div>",
-        unsafe_allow_html=True,
-    )
-with k3:
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},#3b82f6);'></div>"
-        f"<div class='kpi-label'>🛡️ Free Margin</div>"
-        f"<div class='kpi-value'>{free_margin:,.2f} <span style='font-size:0.95rem;color:{T['muted']};'>{currency}</span></div>"
-        f"<div class='kpi-sub'>Open Trades: <b>{open_count}</b></div></div>",
-        unsafe_allow_html=True,
-    )
-with k4:
-    fp_col = T["profit"] if float_pnl >= 0 else T["red"]
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{fp_col},{T['gold']});'></div>"
-        f"<div class='kpi-label'>⚡ Floating P&amp;L</div>"
-        f"<div class='kpi-value' style='color:{fp_col};'>{float_pnl:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
-        f"<div class='kpi-sub'>Real-time unrealized</div></div>",
-        unsafe_allow_html=True,
-    )
+@st.fragment(run_every=5 if auto_refresh else None)
+def render_live_telemetry():
+    live_tel = fb_get("mt5_telemetry") or telemetry
+    live_sig = fb_get("daily_signal") or signal_data
+    currency = live_tel.get("currency", "USD")
+    balance = float(live_tel.get("balance", 0.0))
+    equity = float(live_tel.get("equity", 0.0))
+    free_margin = float(live_tel.get("free_margin", 0.0))
+    float_pnl = float(live_tel.get("floating_pnl", 0.0))
+    realized_today = float(live_tel.get("realized_pnl_today", 0.0))
+    realized_total = float(live_tel.get("realized_pnl_total", 0.0))
+    curr_dd = float(live_tel.get("current_dd_pct", 0.0))
+    max_dd = float(live_tel.get("max_dd_pct", 0.0))
+    win_rate = float(live_tel.get("win_rate_pct", 0.0))
+    total_closed = int(live_tel.get("total_closed", 0))
+    open_count = int(live_tel.get("open_count", 0))
+    st.caption(f"Live Sync: `{live_tel.get('updated_utc', '--')}` | Open: **{open_count}** | Closed: **{total_closed}**")
 
-k5, k6, k7, k8 = st.columns(4)
-with k5:
-    rt_col = T["profit"] if realized_today >= 0 else T["red"]
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{rt_col},{T['cyan']});'></div>"
-        f"<div class='kpi-label'>💰 Realized P&amp;L (Today)</div>"
-        f"<div class='kpi-value' style='color:{rt_col};'>{realized_today:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
-        f"<div class='kpi-sub'>All-Time: <b>{realized_total:+,.2f} {currency}</b></div></div>",
-        unsafe_allow_html=True,
-    )
-with k6:
-    dd_limit = float(signal_data.get("max_daily_loss_pct", 4.0))
-    dd_pct_bar = min(100.0, (curr_dd / max(dd_limit, 0.1)) * 100.0)
-    dd_col = T["red"] if curr_dd >= 3.0 else (T["gold"] if curr_dd >= 1.5 else T["cyan"])
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{dd_col},{T['red']});'></div>"
-        f"<div class='kpi-label'>📉 Current Drawdown</div>"
-        f"<div class='kpi-value' style='color:{dd_col};'>{curr_dd:.2f}%</div>"
-        f"<div class='prog-bg'><div class='prog-fill' style='width:{dd_pct_bar:.1f}%; background:{dd_col};'></div></div>"
-        f"<div class='kpi-sub'>Daily Guard: {dd_limit:.1f}%</div></div>",
-        unsafe_allow_html=True,
-    )
-with k7:
-    mdd_bar = min(100.0, (max_dd / 10.0) * 100.0)
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['gold']},{T['red']});'></div>"
-        f"<div class='kpi-label'>🏔️ Max Drawdown</div>"
-        f"<div class='kpi-value'>{max_dd:.2f}%</div>"
-        f"<div class='prog-bg'><div class='prog-fill' style='width:{mdd_bar:.1f}%; background:linear-gradient(90deg,{T['gold']},{T['red']});'></div></div>"
-        f"<div class='kpi-sub'>Account peak-to-trough</div></div>",
-        unsafe_allow_html=True,
-    )
-with k8:
-    wr_col = T["profit"] if win_rate >= 43.0 else T["gold"]
-    st.markdown(
-        f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
-        f"<div class='kpi-label'>🏆 Win Rate</div>"
-        f"<div class='kpi-value' style='color:{wr_col};'>{win_rate:.1f}%</div>"
-        f"<div class='prog-bg'><div class='prog-fill' style='width:{min(100.0, win_rate):.1f}%; background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div></div>"
-        f"<div class='kpi-sub'>{telemetry.get('winning_trades', 0)} / {total_closed} closed trades</div></div>",
-        unsafe_allow_html=True,
-    )
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
+            f"<div class='kpi-label'>💳 Balance</div>"
+            f"<div class='kpi-value'>{balance:,.2f} <span style='font-size:0.95rem;color:{T['muted']};'>{currency}</span></div>"
+            f"<div class='kpi-sub'>Leverage 1:{live_tel.get('leverage', '--')}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k2:
+        eq_col = T["profit"] if equity >= balance else T["red"]
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{eq_col},{T['cyan']});'></div>"
+            f"<div class='kpi-label'>💎 Live Equity</div>"
+            f"<div class='kpi-value' style='color:{eq_col};'>{equity:,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
+            f"<div class='kpi-sub'>Peak: {float(live_tel.get('peak_equity', 0.0)):,.2f} {currency}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k3:
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},#3b82f6);'></div>"
+            f"<div class='kpi-label'>🛡️ Free Margin</div>"
+            f"<div class='kpi-value'>{free_margin:,.2f} <span style='font-size:0.95rem;color:{T['muted']};'>{currency}</span></div>"
+            f"<div class='kpi-sub'>Open Trades: <b>{open_count}</b></div></div>",
+            unsafe_allow_html=True,
+        )
+    with k4:
+        fp_col = T["profit"] if float_pnl >= 0 else T["red"]
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{fp_col},{T['gold']});'></div>"
+            f"<div class='kpi-label'>⚡ Floating P&amp;L</div>"
+            f"<div class='kpi-value' style='color:{fp_col};'>{float_pnl:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
+            f"<div class='kpi-sub'>Real-time unrealized</div></div>",
+            unsafe_allow_html=True,
+        )
 
+    k5, k6, k7, k8 = st.columns(4)
+    with k5:
+        rt_col = T["profit"] if realized_today >= 0 else T["red"]
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{rt_col},{T['cyan']});'></div>"
+            f"<div class='kpi-label'>💰 Realized P&amp;L (Today)</div>"
+            f"<div class='kpi-value' style='color:{rt_col};'>{realized_today:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
+            f"<div class='kpi-sub'>All-Time: <b>{realized_total:+,.2f} {currency}</b></div></div>",
+            unsafe_allow_html=True,
+        )
+    with k6:
+        dd_limit = float(live_sig.get("max_daily_loss_pct", 4.0))
+        dd_pct_bar = min(100.0, (curr_dd / max(dd_limit, 0.1)) * 100.0)
+        dd_col = T["red"] if curr_dd >= 3.0 else (T["gold"] if curr_dd >= 1.5 else T["cyan"])
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{dd_col},{T['red']});'></div>"
+            f"<div class='kpi-label'>📉 Current Drawdown</div>"
+            f"<div class='kpi-value' style='color:{dd_col};'>{curr_dd:.2f}%</div>"
+            f"<div class='prog-bg'><div class='prog-fill' style='width:{dd_pct_bar:.1f}%; background:{dd_col};'></div></div>"
+            f"<div class='kpi-sub'>Daily Guard: {dd_limit:.1f}%</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k7:
+        mdd_bar = min(100.0, (max_dd / 10.0) * 100.0)
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['gold']},{T['red']});'></div>"
+            f"<div class='kpi-label'>🏔️ Max Drawdown</div>"
+            f"<div class='kpi-value'>{max_dd:.2f}%</div>"
+            f"<div class='prog-bg'><div class='prog-fill' style='width:{mdd_bar:.1f}%; background:linear-gradient(90deg,{T['gold']},{T['red']});'></div></div>"
+            f"<div class='kpi-sub'>Account peak-to-trough</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k8:
+        wr_col = T["profit"] if win_rate >= 43.0 else T["gold"]
+        st.markdown(
+            f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
+            f"<div class='kpi-label'>🏆 Win Rate</div>"
+            f"<div class='kpi-value' style='color:{wr_col};'>{win_rate:.1f}%</div>"
+            f"<div class='prog-bg'><div class='prog-fill' style='width:{min(100.0, win_rate):.1f}%; background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div></div>"
+            f"<div class='kpi-sub'>{live_tel.get('winning_trades', 0)} / {total_closed} closed trades</div></div>",
+            unsafe_allow_html=True,
+        )
+
+
+
+    t_col1, t_col2 = st.columns([1.3, 1])
+
+    with t_col1:
+        st.markdown("<div class='section-title'>📈 Current Open Trades</div>", unsafe_allow_html=True)
+        open_trades = live_tel.get("open_trades") or []
+        if open_trades:
+            for tr in open_trades:
+                prof = float(tr.get("profit", 0.0))
+                p_col = T["profit"] if prof >= 0 else T["red"]
+                d_col = T["profit"] if tr.get("direction") == "BUY" else T["red"]
+                st.markdown(
+                    f"<div class='trade-row'>"
+                    f"<div><b>{tr.get('symbol')}</b> "
+                    f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{tr.get('direction')}</span> "
+                    f"<span style='color:{T['muted']};'>{tr.get('lots')} lots</span><br>"
+                    f"<span style='font-size:0.78rem; color:{T['muted']};'>Entry: {tr.get('entry')} | <b style='color:{T['cyan']};'>Now: {tr.get('current', '--')}</b> | SL: {tr.get('sl')} | TP: {tr.get('tp')}</span></div>"
+                    f"<div style='text-align:right; font-weight:800; font-size:1.05rem; color:{p_col};'>{prof:+,.2f} {currency}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+        else:
+            st.caption("No open positions on MT5 right now.")
+
+    with t_col2:
+        closed_trades = live_tel.get("recent_closed") or []
+        st.markdown(
+            f"<div class='section-title'>🧾 Individual Closed Trades ({len(closed_trades)})</div>",
+            unsafe_allow_html=True,
+        )
+        if closed_trades:
+            with st.container(height=380):
+                for cl in closed_trades:
+                    prof = float(cl.get("profit", 0.0))
+                    p_col = T["profit"] if prof >= 0 else T["red"]
+                    d_col = T["profit"] if cl.get("direction") == "BUY" else T["red"]
+                    tkt = cl.get("ticket", "")
+                    prc = cl.get("price", "")
+                    tkt_txt = f"#{tkt} · " if tkt else ""
+                    prc_txt = f" · @ {prc}" if prc != "" else ""
+                    st.markdown(
+                        f"<div class='trade-row'>"
+                        f"<div><b>{cl.get('symbol')}</b> "
+                        f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{cl.get('direction')}</span> "
+                        f"<span style='color:{T['muted']};'>{cl.get('lots')} lots</span><br>"
+                        f"<span style='font-size:0.75rem; color:{T['muted']};'>{tkt_txt}{cl.get('time', '')}{prc_txt}</span></div>"
+                        f"<div style='text-align:right; font-weight:800; color:{p_col};'>{prof:+,.2f} {currency}</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+        else:
+            st.caption("No closed trade history recorded yet.")
+
+
+
+render_live_telemetry()
 
 # ==============================================================================
 # 8. HOLOGRAPHIC AI BRAIN & SIGNAL BUBBLES VISUALIZER
@@ -865,61 +940,6 @@ else:
     st.warning("No active pairs selected right now (either standing aside for Low-Volatility Chop or waiting for scan).")
 
 
-# ==============================================================================
-# 10. COLOR-CODED OPEN TRADES & RECENT CLOSED HISTORY
-# ==============================================================================
-t_col1, t_col2 = st.columns([1.3, 1])
-
-with t_col1:
-    st.markdown("<div class='section-title'>📈 Current Open Trades</div>", unsafe_allow_html=True)
-    open_trades = telemetry.get("open_trades") or []
-    if open_trades:
-        for tr in open_trades:
-            prof = float(tr.get("profit", 0.0))
-            p_col = T["profit"] if prof >= 0 else T["red"]
-            d_col = T["profit"] if tr.get("direction") == "BUY" else T["red"]
-            st.markdown(
-                f"<div class='trade-row'>"
-                f"<div><b>{tr.get('symbol')}</b> "
-                f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{tr.get('direction')}</span> "
-                f"<span style='color:{T['muted']};'>{tr.get('lots')} lots</span><br>"
-                f"<span style='font-size:0.78rem; color:{T['muted']};'>Entry: {tr.get('entry')} | SL: {tr.get('sl')} | TP: {tr.get('tp')}</span></div>"
-                f"<div style='text-align:right; font-weight:800; font-size:1.05rem; color:{p_col};'>{prof:+,.2f} {currency}</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-    else:
-        st.caption("No open positions on MT5 right now.")
-
-with t_col2:
-    closed_trades = telemetry.get("recent_closed") or []
-    st.markdown(
-        f"<div class='section-title'>🧾 Individual Closed Trades ({len(closed_trades)})</div>",
-        unsafe_allow_html=True,
-    )
-    if closed_trades:
-        with st.container(height=380):
-            for cl in closed_trades:
-                prof = float(cl.get("profit", 0.0))
-                p_col = T["profit"] if prof >= 0 else T["red"]
-                d_col = T["profit"] if cl.get("direction") == "BUY" else T["red"]
-                tkt = cl.get("ticket", "")
-                prc = cl.get("price", "")
-                tkt_txt = f"#{tkt} · " if tkt else ""
-                prc_txt = f" · @ {prc}" if prc != "" else ""
-                st.markdown(
-                    f"<div class='trade-row'>"
-                    f"<div><b>{cl.get('symbol')}</b> "
-                    f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{cl.get('direction')}</span> "
-                    f"<span style='color:{T['muted']};'>{cl.get('lots')} lots</span><br>"
-                    f"<span style='font-size:0.75rem; color:{T['muted']};'>{tkt_txt}{cl.get('time', '')}{prc_txt}</span></div>"
-                    f"<div style='text-align:right; font-weight:800; color:{p_col};'>{prof:+,.2f} {currency}</div>"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-    else:
-        st.caption("No closed trade history recorded yet.")
-
 
 # ==============================================================================
 # 11. SCANNER PREVIEW & ECONOMIC NEWS CALENDAR (NO BRAND NAMES)
@@ -944,11 +964,3 @@ with st.expander("🔍 Top Scanned Metals & Forex Pairs + Economic News Calendar
             st.dataframe(pd.DataFrame(news), use_container_width=True, hide_index=True)
         else:
             st.caption("No High/Medium impact news events loaded.")
-
-
-# ==============================================================================
-# 12. AUTO-REFRESH LOOP
-# ==============================================================================
-if auto_refresh:
-    time.sleep(30)
-    st.rerun()
