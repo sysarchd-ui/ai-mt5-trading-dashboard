@@ -58,7 +58,7 @@ with st.sidebar:
         "• **Core:** Autonomous AI Engine\n"
         "• **Sync:** Real-Time Cloud Bridge\n"
         "• **Executor:** Universal MT5 EA\n"
-        "• **Risk Profile:** Dynamic 1:2 RR"
+        "• **Risk Profile:** BE 1:1 + 1R Trail"
     )
 
 if dark_mode:
