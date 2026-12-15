@@ -5,6 +5,7 @@ Project: ai-mt5-trading
 """
 
 import time
+from datetime import datetime, timezone
 import pandas as pd
 import requests
 import streamlit as st
@@ -28,16 +29,40 @@ st.set_page_config(
 # 2. DATA FETCHER
 # ==============================================================================
 def fb_get(path: str) -> dict:
-    """Fetches a JSON node from the cloud database."""
-    url = f"{FIREBASE_BASE}/{path.lstrip('/')}.json"
+    """Fetches a fresh JSON node from the cloud database (cache-busted)."""
+    url = f"{FIREBASE_BASE}/{path.lstrip('/')}.json?_={int(time.time() * 1000)}"
     try:
-        resp = requests.get(url, timeout=8)
+        resp = requests.get(url, timeout=6, headers={"Cache-Control": "no-cache"})
         if resp.status_code == 200 and resp.text and resp.text != "null":
             data = resp.json()
             return data if isinstance(data, dict) else {}
     except Exception:
         pass
     return {}
+
+def sync_age_seconds(updated_utc: str) -> int:
+    """Returns seconds since last MT5 sync (large number if missing/unparseable)."""
+    if not updated_utc or updated_utc == "--":
+        return 999999
+    for fmt in ("%Y.%m.%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            dt = datetime.strptime(updated_utc.strip(), fmt).replace(tzinfo=timezone.utc)
+            return max(0, int((datetime.now(timezone.utc) - dt).total_seconds()))
+        except Exception:
+            pass
+    return 999999
+
+
+STRATEGY_META = {
+    "LONDON_BREAKOUT": (
+        "London Asian-Range Breakout (M15)",
+        "Selected for Metals/breakout pairs when Asian range expands cleanly into the London/NY overlap with H1 EMA50 + ADX > 20 confirmation.",
+    ),
+    "SMC_FVG": (
+        "SMC Liquidity Sweep + FVG (M15)",
+        "Selected for Forex pairs to capture institutional stop-hunts followed by Fair Value Gap displacement in the H1 EMA50 trend direction.",
+    ),
+}
 
 
 # ==============================================================================
@@ -50,7 +75,7 @@ with st.sidebar:
     st.markdown("## ⚡ Control Center")
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
-    auto_refresh = st.toggle("🔄 Live Auto-Refresh (5s)", value=True)
+    auto_refresh = st.toggle("🔄 Live Auto-Refresh (2s)", value=True)
 
     st.divider()
     st.markdown("**Active System**")
@@ -740,10 +765,10 @@ with h_col3:
 
 
 # ==============================================================================
-# 7. LIVE TELEMETRY FRAGMENT (5s AUTO-REFRESH WITHOUT FULL PAGE RELOAD)
+# 7. LIVE KPI CARDS FRAGMENT (2s AUTO-REFRESH)
 # ==============================================================================
-@st.fragment(run_every=5 if auto_refresh else None)
-def render_live_telemetry():
+@st.fragment(run_every=2 if auto_refresh else None)
+def render_live_kpis():
     live_tel = fb_get("mt5_telemetry") or telemetry
     live_sig = fb_get("daily_signal") or signal_data
     currency = live_tel.get("currency", "USD")
@@ -757,8 +782,20 @@ def render_live_telemetry():
     max_dd = float(live_tel.get("max_dd_pct", 0.0))
     win_rate = float(live_tel.get("win_rate_pct", 0.0))
     total_closed = int(live_tel.get("total_closed", 0))
-    open_count = int(live_tel.get("open_count", 0))
-    st.caption(f"Live Sync: `{live_tel.get('updated_utc', '--')}` | Open: **{open_count}** | Closed: **{total_closed}**")
+    open_trades = live_tel.get("open_trades") or []
+    updated_str = live_tel.get("updated_utc", "--")
+    age_s = sync_age_seconds(updated_str)
+    is_offline = age_s > 120
+    open_count = 0 if is_offline else len(open_trades)
+    shown_float_pnl = 0.0 if (is_offline or open_count == 0) else float_pnl
+
+    if is_offline:
+        st.warning(
+            f"⚠️ **MT5 EA Offline / Stale Sync** — Last update was `{updated_str}` UTC. "
+            "Open MT5, ensure **Algo Trading** is green, and attach `CombinedTop3_Universal_EA` (v1.10) to a chart for live updates."
+        )
+    else:
+        st.caption(f"🟢 Live MT5 Sync: `{updated_str} UTC` ({age_s}s ago) | Open: **{open_count}** | Closed: **{total_closed}**")
 
     k1, k2, k3, k4 = st.columns(4)
     with k1:
@@ -770,11 +807,12 @@ def render_live_telemetry():
             unsafe_allow_html=True,
         )
     with k2:
-        eq_col = T["profit"] if equity >= balance else T["red"]
+        eq_val = balance if is_offline else equity
+        eq_col = T["profit"] if eq_val >= balance else T["red"]
         st.markdown(
             f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{eq_col},{T['cyan']});'></div>"
             f"<div class='kpi-label'>💎 Live Equity</div>"
-            f"<div class='kpi-value' style='color:{eq_col};'>{equity:,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
+            f"<div class='kpi-value' style='color:{eq_col};'>{eq_val:,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
             f"<div class='kpi-sub'>Peak: {float(live_tel.get('peak_equity', 0.0)):,.2f} {currency}</div></div>",
             unsafe_allow_html=True,
         )
@@ -787,11 +825,11 @@ def render_live_telemetry():
             unsafe_allow_html=True,
         )
     with k4:
-        fp_col = T["profit"] if float_pnl >= 0 else T["red"]
+        fp_col = T["profit"] if shown_float_pnl >= 0 else T["red"]
         st.markdown(
             f"<div class='kpi-card'><div class='kpi-bar' style='background:linear-gradient(90deg,{fp_col},{T['gold']});'></div>"
             f"<div class='kpi-label'>⚡ Floating P&amp;L</div>"
-            f"<div class='kpi-value' style='color:{fp_col};'>{float_pnl:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
+            f"<div class='kpi-value' style='color:{fp_col};'>{shown_float_pnl:+,.2f} <span style='font-size:0.95rem;'>{currency}</span></div>"
             f"<div class='kpi-sub'>Real-time unrealized</div></div>",
             unsafe_allow_html=True,
         )
@@ -840,32 +878,106 @@ def render_live_telemetry():
         )
 
 
+render_live_kpis()
+
+
+# ==============================================================================
+# 8. HOLOGRAPHIC AI BRAIN & SIGNAL BUBBLES VISUALIZER
+# ==============================================================================
+components.html(render_ai_brain_visualizer(brain_state, signal_data, T), height=445)
+
+
+# ==============================================================================
+# 9. TODAY'S AI-SELECTED PAIRS, STRATEGY & REASONING
+# ==============================================================================
+st.markdown("<div class='section-title'>🎯 Today's AI-Selected Pairs &amp; Strategies</div>", unsafe_allow_html=True)
+
+ai_summary = signal_data.get("ai_summary", "Waiting for the AI Scanner to publish the first live scan...")
+st.markdown(
+    f"<div class='ai-reason-box'><b>🧠 AI Market Reasoning:</b> {ai_summary}</div>",
+    unsafe_allow_html=True,
+)
+
+if selected_pairs:
+    p_cols = st.columns(len(selected_pairs))
+    for idx, p in enumerate(selected_pairs):
+        conf = float(p.get("confidence", 75))
+        s_bg = T["gold"] if idx == 0 else T["cyan"]
+        raw_strat = str(p.get("strategy", "")).upper().strip()
+        if not raw_strat:
+            raw_strat = "LONDON_BREAKOUT" if str(p.get("broker_symbol", "")).upper().startswith(("XAU", "XAG")) else "SMC_FVG"
+        strat_label, strat_why = STRATEGY_META.get(
+            raw_strat,
+            (raw_strat or "Adaptive Directional", "Selected based on live volatility regime and spread efficiency."),
+        )
+        pair_reason = p.get("reasoning", "")
+        with p_cols[idx]:
+            st.markdown(
+                f"<div class='pair-card' style='border-left: 5px solid {s_bg};'>"
+                f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
+                f"<span style='font-size:1.2rem; font-weight:800;'>{p.get('broker_symbol', '--')}</span>"
+                f"<span class='badge' style='background:{s_bg};'>PICK #{idx + 1}</span>"
+                f"</div>"
+                f"<div style='margin:8px 0 6px 0;'>"
+                f"<span class='badge' style='background:rgba(0,212,255,0.16); color:{T['cyan']}; border:1px solid {T['border']}; font-size:0.74rem; padding:3px 9px;'>"
+                f"⚙️ {strat_label}</span>"
+                f"</div>"
+                f"<div style='font-size:0.84rem; color:{T['muted']}; margin:6px 0 4px 0;'>"
+                f"Risk: <b style='color:{T['text']};'>{p.get('risk_pct', 1.0)}%</b> &nbsp;|&nbsp; "
+                f"AI Confidence: <b style='color:{T['cyan']};'>{conf:.0f}%</b></div>"
+                f"<div class='prog-bg' style='margin-bottom:8px;'>"
+                f"<div class='prog-fill' style='width:{min(100.0, conf):.0f}%; background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
+                f"</div>"
+                f"<div style='font-size:0.86rem; margin-bottom:6px;'><b>Why Selected:</b> {pair_reason}</div>"
+                f"<div style='font-size:0.78rem; color:{T['muted']};'><b>Strategy Fit:</b> {strat_why}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+else:
+    st.warning("No active pairs selected right now (either standing aside for Low-Volatility Chop or waiting for scan).")
+
+
+# ==============================================================================
+# 10. LIVE OPEN TRADES & INDIVIDUAL CLOSED TRADES (BELOW AI PAIRS, 2s REFRESH)
+# ==============================================================================
+@st.fragment(run_every=2 if auto_refresh else None)
+def render_live_trades():
+    live_tel = fb_get("mt5_telemetry") or telemetry
+    currency = live_tel.get("currency", "USD")
+    updated_str = live_tel.get("updated_utc", "--")
+    is_offline = sync_age_seconds(updated_str) > 120
+    open_trades = [] if is_offline else (live_tel.get("open_trades") or [])
+    closed_trades = live_tel.get("recent_closed") or []
 
     t_col1, t_col2 = st.columns([1.3, 1])
 
     with t_col1:
         st.markdown("<div class='section-title'>📈 Current Open Trades</div>", unsafe_allow_html=True)
-        open_trades = live_tel.get("open_trades") or []
         if open_trades:
             for tr in open_trades:
                 prof = float(tr.get("profit", 0.0))
                 p_col = T["profit"] if prof >= 0 else T["red"]
                 d_col = T["profit"] if tr.get("direction") == "BUY" else T["red"]
+                tp_val = tr.get("tp", 0)
+                tp_txt = "Trailing (1R)" if str(tp_val) in ("0", "0.0", "0.00", "0.000", "0.0000", "0.00000") else str(tp_val)
                 st.markdown(
                     f"<div class='trade-row'>"
                     f"<div><b>{tr.get('symbol')}</b> "
                     f"<span class='badge' style='background:{d_col}; padding:2px 8px; font-size:0.7rem;'>{tr.get('direction')}</span> "
                     f"<span style='color:{T['muted']};'>{tr.get('lots')} lots</span><br>"
-                    f"<span style='font-size:0.78rem; color:{T['muted']};'>Entry: {tr.get('entry')} | <b style='color:{T['cyan']};'>Now: {tr.get('current', '--')}</b> | SL: {tr.get('sl')} | TP: {tr.get('tp')}</span></div>"
+                    f"<span style='font-size:0.78rem; color:{T['muted']};'>Entry: {tr.get('entry')} | "
+                    f"<b style='color:{T['cyan']};'>Live: {tr.get('current', '--')}</b> | "
+                    f"SL: {tr.get('sl')} | TP: {tp_txt}</span></div>"
                     f"<div style='text-align:right; font-weight:800; font-size:1.05rem; color:{p_col};'>{prof:+,.2f} {currency}</div>"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
+        elif is_offline:
+            st.caption("No live open trades shown (MT5 EA sync is currently offline).")
         else:
             st.caption("No open positions on MT5 right now.")
 
     with t_col2:
-        closed_trades = live_tel.get("recent_closed") or []
         st.markdown(
             f"<div class='section-title'>🧾 Individual Closed Trades ({len(closed_trades)})</div>",
             unsafe_allow_html=True,
@@ -894,55 +1006,11 @@ def render_live_telemetry():
             st.caption("No closed trade history recorded yet.")
 
 
-
-render_live_telemetry()
-
-# ==============================================================================
-# 8. HOLOGRAPHIC AI BRAIN & SIGNAL BUBBLES VISUALIZER
-# ==============================================================================
-components.html(render_ai_brain_visualizer(brain_state, signal_data, T), height=445)
+render_live_trades()
 
 
 # ==============================================================================
-# 9. TODAY'S AI-SELECTED PAIRS & REASONING (NO STRATEGY OR BRAND NAMES)
-# ==============================================================================
-st.markdown("<div class='section-title'>🎯 Today's AI-Selected Pairs</div>", unsafe_allow_html=True)
-
-ai_summary = signal_data.get("ai_summary", "Waiting for the AI Scanner to publish the first live scan...")
-st.markdown(
-    f"<div class='ai-reason-box'><b>🧠 AI Reasoning:</b> {ai_summary}</div>",
-    unsafe_allow_html=True,
-)
-
-if selected_pairs:
-    p_cols = st.columns(len(selected_pairs))
-    for idx, p in enumerate(selected_pairs):
-        conf = float(p.get("confidence", 75))
-        s_bg = T["gold"] if idx == 0 else T["cyan"]
-        with p_cols[idx]:
-            st.markdown(
-                f"<div class='pair-card' style='border-left: 5px solid {s_bg};'>"
-                f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
-                f"<span style='font-size:1.2rem; font-weight:800;'>{p.get('broker_symbol', '--')}</span>"
-                f"<span class='badge' style='background:{s_bg};'>PICK #{idx + 1}</span>"
-                f"</div>"
-                f"<div style='font-size:0.84rem; color:{T['muted']}; margin:8px 0 4px 0;'>"
-                f"Risk: <b style='color:{T['text']};'>{p.get('risk_pct', 1.0)}%</b> &nbsp;|&nbsp; "
-                f"AI Confidence: <b style='color:{T['cyan']};'>{conf:.0f}%</b></div>"
-                f"<div class='prog-bg' style='margin-bottom:8px;'>"
-                f"<div class='prog-fill' style='width:{min(100.0, conf):.0f}%; background:linear-gradient(90deg,{T['cyan']},{T['gold']});'></div>"
-                f"</div>"
-                f"<div style='font-size:0.87rem;'>{p.get('reasoning', '')}</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-else:
-    st.warning("No active pairs selected right now (either standing aside for Low-Volatility Chop or waiting for scan).")
-
-
-
-# ==============================================================================
-# 11. SCANNER PREVIEW & ECONOMIC NEWS CALENDAR (NO BRAND NAMES)
+# 11. SCANNER PREVIEW & ECONOMIC NEWS CALENDAR
 # ==============================================================================
 with st.expander("🔍 Top Scanned Metals & Forex Pairs + Economic News Calendar", expanded=False):
     c_scan, c_news = st.columns(2)
