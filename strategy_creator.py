@@ -49,47 +49,61 @@ def _get_auth_api_key() -> str:
     return _get_secret(("AUTH_API_KEY", "FIREBASE_WEB_API_KEY"))
 
 
-def _discover_available_model(api_key: str) -> str:
-    """Queries available models on the API key and picks the fastest active flash model."""
-    cached = st.session_state.get("_resolved_ai_model")
-    if cached:
-        return cached
+def _sanitize_error_msg(msg: str) -> str:
+    """Strips third-party brand names from raw API error messages."""
+    cleaned = str(msg or "").strip()
+    cleaned = re.sub(r"\b(gemini|google|vertex|palm|generativelanguage)\b", "AI", cleaned, flags=re.I)
+    return cleaned[:220]
+
+
+def _list_available_models(api_key: str) -> tuple[list[str], str]:
+    """Queries live models available on the configured API key. Returns (model_names, error_msg)."""
     try:
         resp = requests.get(f"{_AI_API_BASE}?key={api_key}", timeout=(8, 15))
-        if resp.status_code == 200:
-            models = resp.json().get("models") or []
-            supported = []
-            for m in models:
-                methods = m.get("supportedGenerationMethods") or []
-                name = str(m.get("name", "")).replace("models/", "")
-                low = name.lower()
-                if (
-                    "generateContent" in methods
-                    and name
-                    and not any(
-                        bad in low
-                        for bad in ("tts", "image", "audio", "embedding", "aqa", "vision", "thinking")
-                    )
-                ):
-                    supported.append(name)
-            for pref in (
-                "2.5-flash-lite",
-                "2.0-flash-lite",
-                "2.5-flash",
-                "2.0-flash",
-                "flash-latest",
-                "flash",
+        if resp.status_code != 200:
+            try:
+                err_msg = resp.json().get("error", {}).get("message", resp.text)
+            except Exception:
+                err_msg = resp.text
+            return [], f"HTTP {resp.status_code}: {_sanitize_error_msg(err_msg)}"
+        models = resp.json().get("models") or []
+        supported = []
+        for m in models:
+            methods = m.get("supportedGenerationMethods") or []
+            name = str(m.get("name", "")).replace("models/", "").strip()
+            low = name.lower()
+            if (
+                "generateContent" in methods
+                and name
+                and not any(
+                    bad in low
+                    for bad in ("tts", "image", "audio", "embedding", "aqa", "vision", "imagen", "veo")
+                )
             ):
-                matches = [n for n in supported if pref in n.lower()]
-                if matches:
-                    st.session_state["_resolved_ai_model"] = matches[0]
-                    return matches[0]
-            if supported:
-                st.session_state["_resolved_ai_model"] = supported[0]
-                return supported[0]
-    except Exception:
-        pass
-    return _DEFAULT_AI_MODEL
+                supported.append(name)
+        return supported, ""
+    except Exception as exc:
+        return [], f"Network error: {_sanitize_error_msg(str(exc))}"
+
+
+def _pick_best_model(supported: list[str]) -> str:
+    """Selects the fastest reliable text model from the key's live list."""
+    if not supported:
+        return ""
+    for pref in (
+        "flash-lite",
+        "2.5-flash",
+        "3-flash",
+        "2.0-flash",
+        "flash",
+        "pro",
+    ):
+        matches = [n for n in supported if pref in n.lower()]
+        if matches:
+            # Prefer non-preview/non-exp if available
+            stable = [n for n in matches if "exp" not in n.lower() and "preview" not in n.lower()]
+            return stable[0] if stable else matches[0]
+    return supported[0]
 
 
 def _build_clean_contents(messages: list[dict]) -> list[dict]:
@@ -99,7 +113,7 @@ def _build_clean_contents(messages: list[dict]) -> list[dict]:
         text = str(msg.get("content", "")).strip()
         if not text:
             continue
-        if text.startswith("AI engine ") or text.startswith("Could not reach the AI engine"):
+        if text.startswith("AI engine ") or text.startswith("Could not reach the AI engine") or text.startswith("AI model "):
             continue
         role = "user" if msg.get("role") == "user" else "model"
         if not cleaned and role != "user":
@@ -134,13 +148,28 @@ def _call_ai_engine(
         candidates.append(override)
     if st.session_state.get("_resolved_ai_model"):
         candidates.append(st.session_state["_resolved_ai_model"])
-    candidates.extend(["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"])
 
+    # Discover live models from this API key FIRST instead of guessing retired names
+    if not candidates:
+        live_models, list_err = _list_available_models(api_key)
+        if live_models:
+            best = _pick_best_model(live_models)
+            if best:
+                candidates.append(best)
+            for m in live_models[:5]:
+                if m not in candidates:
+                    candidates.append(m)
+        elif list_err:
+            return False, f"AI engine could not verify your API key ({list_err})."
+
+    # Deduplicate preserving order
     seen = set()
     ordered = [m for m in candidates if m and not (m in seen or seen.add(m))]
+    if not ordered:
+        return False, "AI engine found no active text models on this API key. Check your key permissions or generate a fresh key."
 
     last_err = "AI engine timed out. Please try again."
-    discovered_tried = False
+    retried_discovery = False
 
     idx = 0
     while idx < len(ordered):
@@ -170,14 +199,22 @@ def _call_ai_engine(
                 resp = requests.post(url, json=payload, timeout=(10, 60))
 
             if resp.status_code == 404:
-                last_err = "AI model not found on this API key."
-                if not discovered_tried:
-                    discovered_tried = True
+                try:
+                    raw_err = resp.json().get("error", {}).get("message", "")
+                except Exception:
+                    raw_err = ""
+                last_err = f"AI model returned 404 ({_sanitize_error_msg(raw_err) or 'model unavailable'})."
+                if not retried_discovery:
+                    retried_discovery = True
                     st.session_state.pop("_resolved_ai_model", None)
-                    found = _discover_available_model(api_key)
-                    if found and found not in seen:
-                        seen.add(found)
-                        ordered.insert(idx, found)
+                    live_models, list_err = _list_available_models(api_key)
+                    if live_models:
+                        for m in live_models[:5]:
+                            if m not in seen:
+                                seen.add(m)
+                                ordered.insert(idx, m)
+                    elif list_err:
+                        return False, f"AI engine could not list models ({list_err})."
                 continue
 
             if resp.status_code == 429:
@@ -185,7 +222,11 @@ def _call_ai_engine(
                 continue
 
             if resp.status_code != 200:
-                return False, f"AI engine returned status {resp.status_code}. Please check your API key and quota."
+                try:
+                    raw_err = resp.json().get("error", {}).get("message", resp.text)
+                except Exception:
+                    raw_err = resp.text
+                return False, f"AI engine error (HTTP {resp.status_code}): {_sanitize_error_msg(raw_err)}"
 
             st.session_state["_resolved_ai_model"] = model
             data = resp.json()
@@ -198,8 +239,8 @@ def _call_ai_engine(
         except requests.Timeout:
             last_err = "AI engine took too long to respond. Try a shorter prompt or use a Preset below."
             continue
-        except Exception:
-            last_err = "Could not reach the AI engine. Please check your network connection and try again."
+        except Exception as exc:
+            last_err = f"Could not reach the AI engine ({_sanitize_error_msg(str(exc))})."
             continue
 
     return False, last_err
