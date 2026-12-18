@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
-from strategy_creator import render_strategy_creator
+from strategy_creator import ensure_authenticated, render_strategy_creator, sign_out_user
 
 # ==============================================================================
 # 1. CONFIGURATION
@@ -76,16 +76,21 @@ if "active_page" not in st.session_state:
 
 with st.sidebar:
     st.markdown("## ⚡ Control Center")
-    _sb_choice = st.radio(
-        "Navigation",
-        ["📡 Live Terminal", "🛠️ Strategy Creator"],
-        index=0 if st.session_state.active_page == "📡 Live Terminal" else 1,
-        label_visibility="collapsed",
-    )
-    if _sb_choice != st.session_state.active_page:
-        st.session_state.active_page = _sb_choice
-        st.rerun()
-    st.divider()
+    _signed_in = st.session_state.get("auth_user")
+    if _signed_in:
+        _sb_choice = st.radio(
+            "Navigation",
+            ["📡 Live Terminal", "🛠️ Strategy Creator"],
+            index=0 if st.session_state.active_page == "📡 Live Terminal" else 1,
+            label_visibility="collapsed",
+        )
+        if _sb_choice != st.session_state.active_page:
+            st.session_state.active_page = _sb_choice
+            st.rerun()
+        st.caption(f"👤 {_signed_in.get('email', '')}")
+        if st.button("Sign Out", use_container_width=True, key="sb_sign_out"):
+            sign_out_user()
+        st.divider()
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
     auto_refresh = st.toggle("🔄 Live Auto-Refresh (2s)", value=True)
@@ -709,8 +714,13 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
     return html
 
 
-# Always-visible top navigation bar (works even when sidebar is collapsed)
-nav_c1, nav_c2, nav_sp = st.columns([1.4, 1.6, 5.0])
+# Unified Account Gate — one sign-in unlocks both Live Terminal and Strategy Creator
+auth_user = ensure_authenticated(T)
+if not auth_user:
+    st.stop()
+
+# Always-visible unified top navigation & account bar
+nav_c1, nav_c2, nav_sp, nav_user, nav_out = st.columns([1.4, 1.6, 2.2, 2.0, 0.9])
 with nav_c1:
     if st.button(
         "📡 Live Terminal",
@@ -729,9 +739,19 @@ with nav_c2:
     ):
         st.session_state.active_page = "🛠️ Strategy Creator"
         st.rerun()
+with nav_user:
+    _mode_lbl = "Cloud" if auth_user.get("mode") == "cloud" else "Local"
+    st.markdown(
+        f"<div style='text-align:right; padding-top:8px; font-size:0.82rem; color:{T['muted']};'>"
+        f"👤 <b style='color:{T['text']};'>{auth_user.get('email', '')}</b> ({_mode_lbl})</div>",
+        unsafe_allow_html=True,
+    )
+with nav_out:
+    if st.button("Sign Out", use_container_width=True, key="top_sign_out"):
+        sign_out_user()
 
 if st.session_state.active_page == "🛠️ Strategy Creator":
-    render_strategy_creator(T, FIREBASE_BASE)
+    render_strategy_creator(T, FIREBASE_BASE, auth_user)
     st.stop()
 
 # ==============================================================================
