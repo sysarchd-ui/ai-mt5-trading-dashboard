@@ -19,6 +19,7 @@ import uuid
 from datetime import datetime, timezone
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 # ==============================================================================
@@ -1253,57 +1254,570 @@ plotshape(inSession and shortSignal, title="SELL", style=shape.triangledown, loc
 # ==============================================================================
 # 5. VISUAL SCENARIO SCHEMATICS & READINESS SCORE
 # ==============================================================================
-def _scenario_svg(direction: str, theme: dict) -> str:
+def _build_animated_candle_html(direction: str, cfg: dict, theme: dict) -> str:
+    """Returns a self-contained HTML5 Canvas animated candlestick replay with auto HTF->LTF switching."""
     is_bull = direction == "bullish"
-    accent = theme["profit"] if is_bull else theme["red"]
-    opp = theme["red"] if is_bull else theme["profit"]
-    text_col = theme["text"]
-    muted = theme["muted"]
-    cyan = theme["cyan"]
+    fam = str(cfg.get("family", "EMA_TREND_PULLBACK"))
+    ltf = str(cfg.get("timeframe", "M15"))
+    htf = str(cfg.get("htf_filter", "H1"))
+    has_htf = htf and htf != "None" and htf != ltf
+    tp_rr = float(cfg.get("tp_rr", 2.0))
+    exit_mode = str(cfg.get("exit_mode", "Fixed Risk:Reward"))
+    tp_label = f"TP 1:{tp_rr:.1f}R" if exit_mode == "Fixed Risk:Reward" else "Trail / BE @ 1R"
 
-    if is_bull:
-        parts = [
-            '<svg viewBox="0 0 360 116" width="100%" height="106" xmlns="http://www.w3.org/2000/svg">',
-            f'<rect x="0" y="0" width="360" height="116" rx="10" fill="rgba(2,12,30,0.45)" stroke="{theme["border"]}" stroke-width="1"/>',
-            f'<line x1="18" y1="22" x2="342" y2="22" stroke="{accent}" stroke-width="1.2" stroke-dasharray="4 3"/>',
-            f'<text x="336" y="17" text-anchor="end" fill="{accent}" font-size="10" font-family="sans-serif">Take Profit / Trail</text>',
-            f'<line x1="18" y1="66" x2="342" y2="66" stroke="{cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>',
-            f'<text x="336" y="61" text-anchor="end" fill="{cyan}" font-size="10" font-family="sans-serif">BUY Trigger</text>',
-            f'<line x1="18" y1="96" x2="342" y2="96" stroke="{opp}" stroke-width="1.2" stroke-dasharray="4 3"/>',
-            f'<text x="336" y="109" text-anchor="end" fill="{opp}" font-size="10" font-family="sans-serif">Stop Loss</text>',
-            f'<path d="M 24 92 Q 110 84 190 64 T 320 30" fill="none" stroke="{muted}" stroke-width="1.3" opacity="0.6"/>',
-            f'<rect x="48" y="74" width="10" height="14" rx="2" fill="{opp}"/>',
-            f'<rect x="76" y="78" width="10" height="12" rx="2" fill="{opp}"/>',
-            f'<rect x="104" y="72" width="10" height="16" rx="2" fill="{accent}"/>',
-            f'<rect x="132" y="58" width="12" height="22" rx="2" fill="{accent}"/>',
-            f'<circle cx="138" cy="66" r="4" fill="{cyan}" stroke="{text_col}" stroke-width="1"/>',
-            f'<rect x="164" y="46" width="10" height="18" rx="2" fill="{accent}"/>',
-            f'<rect x="192" y="32" width="10" height="20" rx="2" fill="{accent}"/>',
-            f'<rect x="220" y="22" width="10" height="16" rx="2" fill="{accent}"/>',
-            '</svg>',
-        ]
-    else:
-        parts = [
-            '<svg viewBox="0 0 360 116" width="100%" height="106" xmlns="http://www.w3.org/2000/svg">',
-            f'<rect x="0" y="0" width="360" height="116" rx="10" fill="rgba(2,12,30,0.45)" stroke="{theme["border"]}" stroke-width="1"/>',
-            f'<line x1="18" y1="20" x2="342" y2="20" stroke="{opp}" stroke-width="1.2" stroke-dasharray="4 3"/>',
-            f'<text x="336" y="15" text-anchor="end" fill="{opp}" font-size="10" font-family="sans-serif">Stop Loss</text>',
-            f'<line x1="18" y1="52" x2="342" y2="52" stroke="{cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>',
-            f'<text x="336" y="47" text-anchor="end" fill="{cyan}" font-size="10" font-family="sans-serif">SELL Trigger</text>',
-            f'<line x1="18" y1="96" x2="342" y2="96" stroke="{accent}" stroke-width="1.2" stroke-dasharray="4 3"/>',
-            f'<text x="336" y="109" text-anchor="end" fill="{accent}" font-size="10" font-family="sans-serif">Take Profit / Trail</text>',
-            f'<path d="M 24 26 Q 110 34 190 54 T 320 86" fill="none" stroke="{muted}" stroke-width="1.3" opacity="0.6"/>',
-            f'<rect x="48" y="28" width="10" height="14" rx="2" fill="{opp}"/>',
-            f'<rect x="76" y="26" width="10" height="12" rx="2" fill="{opp}"/>',
-            f'<rect x="104" y="30" width="10" height="16" rx="2" fill="{accent}"/>',
-            f'<rect x="132" y="40" width="12" height="22" rx="2" fill="{accent}"/>',
-            f'<circle cx="138" cy="52" r="4" fill="{cyan}" stroke="{text_col}" stroke-width="1"/>',
-            f'<rect x="164" y="54" width="10" height="18" rx="2" fill="{accent}"/>',
-            f'<rect x="192" y="66" width="10" height="20" rx="2" fill="{accent}"/>',
-            f'<rect x="220" y="80" width="10" height="16" rx="2" fill="{accent}"/>',
-            '</svg>',
-        ]
-    return "".join(parts)
+    # Extract clean theme hex colors
+    accent = theme.get("profit", "#34d399") if is_bull else theme.get("red", "#fb7185")
+    opp = theme.get("red", "#fb7185") if is_bull else theme.get("profit", "#34d399")
+    cyan = theme.get("cyan", "#00d4ff")
+    gold = theme.get("gold", "#fbbf24")
+    text_col = theme.get("text", "#f0f7ff")
+    muted = theme.get("muted", "#8fb3d9")
+    is_dark = theme.get("card_solid", "#071633").lower().startswith("#0")
+    bg_col = "#06142c" if is_dark else "#f1f5f9"
+    grid_col = "rgba(148,163,184,0.12)" if is_dark else "rgba(15,23,42,0.08)"
+    border_col = "rgba(56,189,248,0.28)" if is_dark else "rgba(100,116,139,0.28)"
+    btn_bg = "rgba(15,35,66,0.9)" if is_dark else "rgba(255,255,255,0.9)"
+
+    # Serialized config passed safely into JS
+    js_cfg = json.dumps(
+        {
+            "isBull": is_bull,
+            "fam": fam,
+            "ltf": ltf,
+            "htf": htf if has_htf else ltf,
+            "hasHtf": has_htf,
+            "tpLabel": tp_label,
+            "tpRR": round(tp_rr, 1),
+            "accent": accent,
+            "opp": opp,
+            "cyan": cyan,
+            "gold": gold,
+            "text": text_col,
+            "muted": muted,
+            "bg": bg_col,
+            "grid": grid_col,
+            "isDark": is_dark,
+            "emaFast": int(cfg.get("ema_fast", 21)),
+            "emaSlow": int(cfg.get("ema_slow", 50)),
+            "exitMode": exit_mode,
+        }
+    )
+
+    uid = f"cv_{direction}_{abs(hash((fam, ltf, htf))) % 99999}"
+
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {{
+    margin: 0; padding: 0; background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }}
+  .wrap {{
+    background: {bg_col};
+    border: 1px solid {border_col};
+    border-radius: 12px;
+    padding: 6px 8px 6px 8px;
+    box-sizing: border-box;
+  }}
+  .bar {{
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 4px; gap: 6px;
+  }}
+  .left-pills {{ display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }}
+  .tf-pill {{
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    background: {accent}; color: #020712; letter-spacing: 0.04em;
+    transition: all 0.25s ease;
+  }}
+  .stage-lbl {{
+    font-size: 10px; font-weight: 600; color: {text_col}; opacity: 0.92;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }}
+  .ctrls {{ display: flex; align-items: center; gap: 3px; }}
+  .ctrls button {{
+    border: 1px solid {border_col}; background: {btn_bg}; color: {text_col};
+    font-size: 9.5px; font-weight: 700; border-radius: 6px; padding: 2px 6px;
+    cursor: pointer; line-height: 1.25;
+  }}
+  .ctrls button.active {{
+    border-color: {cyan}; color: {cyan};
+  }}
+  canvas {{ display: block; width: 100%; height: 158px; border-radius: 8px; }}
+  .prog-track {{
+    height: 3px; width: 100%; background: rgba(148,163,184,0.18);
+    border-radius: 999px; margin-top: 4px; overflow: hidden;
+  }}
+  .prog-bar {{
+    height: 100%; width: 0%; background: {cyan}; border-radius: 999px;
+    transition: width 0.08s linear;
+  }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="left-pills">
+      <span id="tf_{uid}" class="tf-pill">{htf if has_htf else ltf}</span>
+      <span id="st_{uid}" class="stage-lbl">Loading setup...</span>
+    </div>
+    <div class="ctrls">
+      {'<button id="bhtf_' + uid + '">HTF</button>' if has_htf else ''}
+      <button id="bltf_{uid}">{ltf}</button>
+      {'<button id="bauto_' + uid + '" class="active">Auto</button>' if has_htf else ''}
+      <button id="bpause_{uid}">⏸</button>
+      <button id="brep_{uid}">↻</button>
+    </div>
+  </div>
+  <canvas id="{uid}"></canvas>
+  <div class="prog-track"><div id="pg_{uid}" class="prog-bar"></div></div>
+</div>
+
+<script>
+(function() {{
+  const C = {js_cfg};
+  const canvas = document.getElementById("{uid}");
+  const ctx = canvas.getContext("2d");
+  const tfPill = document.getElementById("tf_{uid}");
+  const stageLbl = document.getElementById("st_{uid}");
+  const progBar = document.getElementById("pg_{uid}");
+  const btnHtf = document.getElementById("bhtf_{uid}");
+  const btnLtf = document.getElementById("bltf_{uid}");
+  const btnAuto = document.getElementById("bauto_{uid}");
+  const btnPause = document.getElementById("bpause_{uid}");
+  const btnRep = document.getElementById("brep_{uid}");
+
+  function mirror(series) {{
+    if (C.isBull) return series;
+    return series.map(b => ({{
+      o: 100 - b.o, c: 100 - b.c,
+      h: 100 - b.l, l: 100 - b.h,
+      tag: b.tag || ""
+    }}));
+  }}
+
+  // HTF bias sequence (9 bars establishing trend structure)
+  const HTF_BARS = mirror([
+    {{o: 28, h: 35, l: 25, c: 33}},
+    {{o: 33, h: 42, l: 31, c: 40}},
+    {{o: 40, h: 44, l: 35, c: 37}},
+    {{o: 37, h: 50, l: 36, c: 48}},
+    {{o: 48, h: 58, l: 46, c: 56}},
+    {{o: 56, h: 59, l: 49, c: 52}},
+    {{o: 52, h: 66, l: 50, c: 64}},
+    {{o: 64, h: 72, l: 61, c: 69}},
+    {{o: 69, h: 76, l: 63, c: 73, tag: "bias"}},
+  ]);
+
+  // Strategy-specific LTF sequences (14 bars: setup -> trigger -> expansion -> TP)
+  function getLtfBars() {{
+    const f = C.fam;
+    if (f === "ASIAN_RANGE_BREAKOUT") {{
+      return mirror([
+        {{o: 36, h: 43, l: 33, c: 40}},
+        {{o: 40, h: 44, l: 34, c: 35}},
+        {{o: 35, h: 42, l: 31, c: 41}},
+        {{o: 41, h: 45, l: 36, c: 37}},
+        {{o: 37, h: 44, l: 33, c: 42}},
+        {{o: 42, h: 45, l: 36, c: 39}},
+        {{o: 39, h: 56, l: 38, c: 54, tag: "entry"}},
+        {{o: 54, h: 63, l: 51, c: 60}},
+        {{o: 60, h: 65, l: 55, c: 58}},
+        {{o: 58, h: 72, l: 57, c: 70, tag: "be"}},
+        {{o: 70, h: 79, l: 67, c: 77}},
+        {{o: 77, h: 85, l: 74, c: 83}},
+        {{o: 83, h: 90, l: 80, c: 88, tag: "tp"}},
+        {{o: 88, h: 92, l: 84, c: 90}},
+      ]);
+    }}
+    if (f === "SMC_SWEEP_FVG") {{
+      return mirror([
+        {{o: 48, h: 52, l: 42, c: 44}},
+        {{o: 44, h: 46, l: 35, c: 38}},
+        {{o: 38, h: 47, l: 36, c: 45}},
+        {{o: 45, h: 48, l: 39, c: 41}},
+        {{o: 41, h: 43, l: 33, c: 35}},
+        {{o: 35, h: 44, l: 21, c: 42, tag: "sweep"}},
+        {{o: 42, h: 60, l: 40, c: 58, tag: "fvg"}},
+        {{o: 58, h: 61, l: 49, c: 51, tag: "entry"}},
+        {{o: 51, h: 64, l: 50, c: 62}},
+        {{o: 62, h: 72, l: 60, c: 70, tag: "be"}},
+        {{o: 70, h: 78, l: 67, c: 76}},
+        {{o: 76, h: 85, l: 73, c: 82}},
+        {{o: 82, h: 91, l: 79, c: 89, tag: "tp"}},
+        {{o: 89, h: 93, l: 85, c: 91}},
+      ]);
+    }}
+    if (f === "BOLLINGER_MEAN_REVERSION") {{
+      return mirror([
+        {{o: 56, h: 60, l: 51, c: 53}},
+        {{o: 53, h: 55, l: 45, c: 46}},
+        {{o: 46, h: 48, l: 36, c: 38}},
+        {{o: 38, h: 40, l: 26, c: 28}},
+        {{o: 28, h: 31, l: 20, c: 23}},
+        {{o: 23, h: 35, l: 19, c: 33, tag: "entry"}},
+        {{o: 33, h: 44, l: 31, c: 42}},
+        {{o: 42, h: 49, l: 39, c: 47}},
+        {{o: 47, h: 55, l: 45, c: 53}},
+        {{o: 53, h: 62, l: 51, c: 60, tag: "tp"}},
+        {{o: 60, h: 65, l: 57, c: 61}},
+        {{o: 61, h: 64, l: 55, c: 58}},
+        {{o: 58, h: 63, l: 54, c: 60}},
+        {{o: 60, h: 66, l: 57, c: 62}},
+      ]);
+    }}
+    if (f === "EMA_CROSS_MOMENTUM") {{
+      return mirror([
+        {{o: 42, h: 46, l: 37, c: 39}},
+        {{o: 39, h: 43, l: 34, c: 36}},
+        {{o: 36, h: 41, l: 33, c: 40}},
+        {{o: 40, h: 45, l: 37, c: 43}},
+        {{o: 43, h: 48, l: 40, c: 47}},
+        {{o: 47, h: 55, l: 46, c: 53, tag: "entry"}},
+        {{o: 53, h: 61, l: 51, c: 59}},
+        {{o: 59, h: 64, l: 54, c: 57}},
+        {{o: 57, h: 69, l: 56, c: 67, tag: "be"}},
+        {{o: 67, h: 75, l: 64, c: 73}},
+        {{o: 73, h: 82, l: 70, c: 80}},
+        {{o: 80, h: 88, l: 77, c: 86, tag: "tp"}},
+        {{o: 86, h: 91, l: 82, c: 89}},
+        {{o: 89, h: 92, l: 85, c: 88}},
+      ]);
+    }}
+    // Default: EMA_TREND_PULLBACK
+    return mirror([
+      {{o: 26, h: 33, l: 23, c: 31}},
+      {{o: 31, h: 41, l: 29, c: 39}},
+      {{o: 39, h: 49, l: 37, c: 47}},
+      {{o: 47, h: 52, l: 42, c: 44}},
+      {{o: 44, h: 46, l: 38, c: 40}},
+      {{o: 40, h: 43, l: 35, c: 38}},
+      {{o: 38, h: 52, l: 37, c: 50, tag: "entry"}},
+      {{o: 50, h: 58, l: 47, c: 56}},
+      {{o: 56, h: 64, l: 53, c: 61}},
+      {{o: 61, h: 66, l: 57, c: 60}},
+      {{o: 60, h: 74, l: 59, c: 72, tag: "be"}},
+      {{o: 72, h: 81, l: 69, c: 79}},
+      {{o: 79, h: 88, l: 76, c: 86, tag: "tp"}},
+      {{o: 86, h: 91, l: 82, c: 89}},
+    ]);
+  }}
+
+  const LTF_BARS = getLtfBars();
+  const ENTRY_IDX = LTF_BARS.findIndex(b => b.tag === "entry");
+  const TP_IDX = LTF_BARS.findIndex(b => b.tag === "tp");
+  const BE_IDX = LTF_BARS.findIndex(b => b.tag === "be");
+
+  // Compute smooth synthetic lines matching price
+  const entryPrice = LTF_BARS[ENTRY_IDX].c;
+  const slPrice = C.isBull
+    ? Math.max(10, Math.min(...LTF_BARS.slice(0, ENTRY_IDX + 1).map(b => b.l)) - 4)
+    : Math.min(90, Math.max(...LTF_BARS.slice(0, ENTRY_IDX + 1).map(b => b.h)) + 4);
+  const tpPrice = LTF_BARS[TP_IDX].c;
+
+  let mode = C.hasHtf ? "auto" : "ltf"; // "auto" | "htf" | "ltf"
+  let paused = false;
+  let tick = 0; // frames at ~30fps
+  const HTF_FRAMES = 75;
+  const SWITCH_FRAMES = 24;
+  const LTF_FRAMES = 175;
+  const HOLD_FRAMES = 48;
+  const TOTAL_AUTO = C.hasHtf ? (HTF_FRAMES + SWITCH_FRAMES + LTF_FRAMES + HOLD_FRAMES) : (LTF_FRAMES + HOLD_FRAMES);
+
+  function setActiveButtons() {{
+    if (btnHtf) btnHtf.className = mode === "htf" ? "active" : "";
+    if (btnLtf) btnLtf.className = mode === "ltf" ? "active" : "";
+    if (btnAuto) btnAuto.className = mode === "auto" ? "active" : "";
+    btnPause.textContent = paused ? "▶" : "⏸";
+  }}
+
+  if (btnHtf) btnHtf.onclick = () => {{ mode = "htf"; tick = 0; setActiveButtons(); }};
+  if (btnLtf) btnLtf.onclick = () => {{ mode = "ltf"; tick = 0; setActiveButtons(); }};
+  if (btnAuto) btnAuto.onclick = () => {{ mode = "auto"; tick = 0; setActiveButtons(); }};
+  btnPause.onclick = () => {{ paused = !paused; setActiveButtons(); }};
+  btnRep.onclick = () => {{ tick = 0; paused = false; setActiveButtons(); }};
+
+  function resize() {{
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(10, rect.width * dpr);
+    canvas.height = Math.max(10, rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }}
+  window.addEventListener("resize", resize);
+  resize();
+
+  function yOf(val, H) {{
+    return H - 14 - (val / 100) * (H - 28);
+  }}
+
+  function drawGrid(W, H) {{
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = C.grid;
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 4; i++) {{
+      const y = (H / 5) * i;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }}
+  }}
+
+  function drawEMA(bars, count, offset, shift, col, width, W, H) {{
+    if (count < 2) return;
+    const step = (W - 28) / Math.max(bars.length, 1);
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {{
+      const x = 14 + i * step + step / 2;
+      const base = bars[i].c;
+      const prev = i > 0 ? bars[i - 1].c : base;
+      const val = (base * 0.65 + prev * 0.35) + (C.isBull ? -offset : offset);
+      const y = yOf(val + shift, H);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }}
+    ctx.stroke();
+    ctx.restore();
+  }}
+
+  function drawCandles(bars, progress, W, H) {{
+    const n = bars.length;
+    const step = (W - 28) / n;
+    const bodyW = Math.max(5, Math.min(13, step * 0.54));
+    const exactBars = progress * n;
+    const fullCount = Math.floor(exactBars);
+    const frac = exactBars - fullCount;
+
+    for (let i = 0; i < Math.min(n, fullCount + 1); i++) {{
+      const b = bars[i];
+      const isForming = (i === fullCount && i < n);
+      const t = isForming ? Math.min(1, frac * 1.15) : 1;
+      const c = isForming ? (b.o + (b.c - b.o) * t) : b.c;
+      const hi = isForming ? Math.max(b.o, c, b.o + (b.h - b.o) * t) : b.h;
+      const lo = isForming ? Math.min(b.o, c, b.o + (b.l - b.o) * t) : b.l;
+
+      const x = 14 + i * step + step / 2;
+      const up = c >= b.o;
+      const col = up ? (C.isBull ? C.accent : C.opp) : (C.isBull ? C.opp : C.accent);
+
+      // Wick
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, yOf(hi, H));
+      ctx.lineTo(x, yOf(lo, H));
+      ctx.stroke();
+
+      // Body
+      const yo = yOf(b.o, H);
+      const yc = yOf(c, H);
+      const top = Math.min(yo, yc);
+      const bh = Math.max(2.5, Math.abs(yc - yo));
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(x - bodyW / 2, top, bodyW, bh, 2);
+      ctx.fill();
+
+      // Subtle glow on entry bar
+      if (b.tag === "entry" && !isForming) {{
+        ctx.save();
+        ctx.fillStyle = C.cyan;
+        ctx.strokeStyle = C.text;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(x, yOf(b.c, H), 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }}
+    }}
+  }}
+
+  function drawHLine(priceVal, col, label, dash, W, H) {{
+    const y = yOf(priceVal, H);
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(W - 8, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = "700 9.5px sans-serif";
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = C.isDark ? "rgba(6,20,44,0.85)" : "rgba(255,255,255,0.9)";
+    ctx.fillRect(W - tw - 16, y - 12, tw + 8, 12);
+    ctx.fillStyle = col;
+    ctx.fillText(label, W - tw - 12, y - 3);
+    ctx.restore();
+  }}
+
+  function drawOverlays(visibleCount, W, H) {{
+    const step = (W - 28) / LTF_BARS.length;
+    if (C.fam === "ASIAN_RANGE_BREAKOUT") {{
+      const boxBars = LTF_BARS.slice(0, 6);
+      const hi = Math.max(...boxBars.map(b => b.h));
+      const lo = Math.min(...boxBars.map(b => b.l));
+      const x1 = 14;
+      const x2 = 14 + Math.min(6, visibleCount) * step;
+      ctx.save();
+      ctx.fillStyle = "rgba(56,189,248,0.12)";
+      ctx.strokeStyle = C.cyan;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.fillRect(x1, yOf(hi, H), Math.max(0, x2 - x1), yOf(lo, H) - yOf(hi, H));
+      ctx.strokeRect(x1, yOf(hi, H), Math.max(0, x2 - x1), yOf(lo, H) - yOf(hi, H));
+      ctx.fillStyle = C.cyan;
+      ctx.font = "700 9px sans-serif";
+      if (visibleCount >= 2) ctx.fillText("Asian Range", x1 + 4, yOf(hi, H) - 4);
+      ctx.restore();
+    }} else if (C.fam === "SMC_SWEEP_FVG") {{
+      const liqY = yOf(LTF_BARS[1].l, H);
+      if (visibleCount >= 3) {{
+        ctx.save();
+        ctx.strokeStyle = C.gold;
+        ctx.lineWidth = 1.1;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(14 + step, liqY);
+        ctx.lineTo(14 + Math.min(7, visibleCount) * step, liqY);
+        ctx.stroke();
+        ctx.fillStyle = C.gold;
+        ctx.font = "700 9px sans-serif";
+        ctx.fillText("Liquidity", 18 + step, liqY + (C.isBull ? 11 : -4));
+        ctx.restore();
+      }}
+      if (visibleCount >= 7) {{
+        const top = C.isBull ? LTF_BARS[6].l + 6 : LTF_BARS[6].h;
+        const bot = C.isBull ? LTF_BARS[5].h : LTF_BARS[5].l - 6;
+        const x1 = 14 + 5 * step;
+        const x2 = 14 + Math.min(12, visibleCount) * step;
+        ctx.save();
+        ctx.fillStyle = "rgba(251,191,36,0.16)";
+        ctx.fillRect(x1, yOf(Math.max(top, bot), H), x2 - x1, Math.abs(yOf(Math.min(top, bot), H) - yOf(Math.max(top, bot), H)));
+        ctx.fillStyle = C.gold;
+        ctx.font = "700 9px sans-serif";
+        ctx.fillText("FVG", x1 + 4, yOf(Math.max(top, bot), H) + 9);
+        ctx.restore();
+      }}
+    }} else if (C.fam === "BOLLINGER_MEAN_REVERSION") {{
+      drawEMA(LTF_BARS, visibleCount, 0, 14, "rgba(148,163,184,0.45)", 1.1, W, H);
+      drawEMA(LTF_BARS, visibleCount, 0, 0, C.gold, 1.3, W, H);
+      drawEMA(LTF_BARS, visibleCount, 0, -14, "rgba(148,163,184,0.45)", 1.1, W, H);
+    }} else {{
+      // EMA Trend Pullback / EMA Cross Momentum
+      drawEMA(LTF_BARS, visibleCount, 4, 0, C.cyan, 1.6, W, H);
+      drawEMA(LTF_BARS, visibleCount, 12, 0, C.gold, 1.4, W, H);
+    }}
+  }}
+
+  function render() {{
+    const W = canvas.getBoundingClientRect().width;
+    const H = canvas.getBoundingClientRect().height;
+    drawGrid(W, H);
+
+    let phase = "ltf";
+    let localProg = 0;
+
+    if (mode === "htf") {{
+      phase = "htf";
+      localProg = ((tick % (HTF_FRAMES + 40)) / HTF_FRAMES);
+      localProg = Math.min(1, localProg);
+      progBar.style.width = `${{Math.round(localProg * 100)}}%`;
+    }} else if (mode === "ltf") {{
+      phase = "ltf";
+      localProg = Math.min(1, (tick % (LTF_FRAMES + HOLD_FRAMES)) / LTF_FRAMES);
+      progBar.style.width = `${{Math.round(localProg * 100)}}%`;
+    }} else {{
+      const t = tick % TOTAL_AUTO;
+      progBar.style.width = `${{Math.round((t / TOTAL_AUTO) * 100)}}%`;
+      if (C.hasHtf && t < HTF_FRAMES) {{
+        phase = "htf";
+        localProg = t / HTF_FRAMES;
+      }} else if (C.hasHtf && t < HTF_FRAMES + SWITCH_FRAMES) {{
+        phase = "switch";
+        localProg = (t - HTF_FRAMES) / SWITCH_FRAMES;
+      }} else {{
+        phase = "ltf";
+        const lt = C.hasHtf ? (t - HTF_FRAMES - SWITCH_FRAMES) : t;
+        localProg = Math.min(1, lt / LTF_FRAMES);
+      }}
+    }}
+
+    if (phase === "htf") {{
+      tfPill.textContent = C.htf;
+      tfPill.style.background = C.gold;
+      stageLbl.textContent = C.isBull ? `HTF Bias: Bullish Trend Confirmed` : `HTF Bias: Bearish Trend Confirmed`;
+      drawEMA(HTF_BARS, Math.max(1, Math.ceil(localProg * HTF_BARS.length)), 9, 0, C.gold, 1.8, W, H);
+      drawCandles(HTF_BARS, localProg, W, H);
+      if (localProg > 0.78) {{
+        ctx.save();
+        ctx.fillStyle = C.gold;
+        ctx.font = "800 10px sans-serif";
+        ctx.fillText(C.isBull ? "✓ ABOVE HTF EMA(50)" : "✓ BELOW HTF EMA(50)", 14, 18);
+        ctx.restore();
+      }}
+    }} else if (phase === "switch") {{
+      tfPill.textContent = `${{C.htf}} → ${{C.ltf}}`;
+      tfPill.style.background = C.cyan;
+      stageLbl.textContent = `Switching to ${{C.ltf}} for entry...`;
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      drawCandles(HTF_BARS, 1, W, H);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = C.isDark ? "rgba(6,20,44,0.78)" : "rgba(255,255,255,0.88)";
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 96, H / 2 - 19, 192, 38, 10);
+      ctx.fill();
+      ctx.strokeStyle = C.cyan;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = C.cyan;
+      ctx.font = "800 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`⚡ Switching ${{C.htf}} → ${{C.ltf}}`, W / 2, H / 2 + 4);
+      ctx.restore();
+    }} else {{
+      tfPill.textContent = C.ltf;
+      tfPill.style.background = C.accent;
+      const visible = Math.min(LTF_BARS.length, Math.floor(localProg * LTF_BARS.length) + 1);
+      drawOverlays(visible, W, H);
+      drawCandles(LTF_BARS, localProg, W, H);
+
+      if (visible <= ENTRY_IDX) {{
+        stageLbl.textContent = C.fam === "ASIAN_RANGE_BREAKOUT" ? "1. Forming Range..."
+          : C.fam === "SMC_SWEEP_FVG" ? "1. Hunting Liquidity Sweep..."
+          : C.fam === "BOLLINGER_MEAN_REVERSION" ? "1. Stretching Outer Band..."
+          : "1. Waiting for Pullback / Setup...";
+      }} else if (visible < TP_IDX + 1) {{
+        stageLbl.textContent = C.isBull ? "2. BUY Triggered — Managing SL/TP" : "2. SELL Triggered — Managing SL/TP";
+        drawHLine(entryPrice, C.cyan, C.isBull ? "BUY Entry" : "SELL Entry", [3, 3], W, H);
+        const movedBE = (BE_IDX !== -1 && visible >= BE_IDX + 1 && C.exitMode !== "Fixed Risk:Reward");
+        drawHLine(movedBE ? entryPrice : slPrice, movedBE ? C.gold : C.opp, movedBE ? "SL → Breakeven" : "Stop Loss", [4, 3], W, H);
+        drawHLine(tpPrice, C.accent, C.tpLabel, [4, 3], W, H);
+      }} else {{
+        stageLbl.textContent = `3. Target Reached (+${{C.tpRR}}R) — Looping`;
+        drawHLine(entryPrice, C.cyan, C.isBull ? "BUY Entry" : "SELL Entry", [3, 3], W, H);
+        drawHLine(slPrice, C.opp, "Initial SL", [4, 3], W, H);
+        drawHLine(tpPrice, C.accent, `✓ ${{C.tpLabel}}`, [4, 3], W, H);
+        ctx.save();
+        ctx.fillStyle = C.accent;
+        ctx.font = "800 10.5px sans-serif";
+        ctx.fillText(`✓ ${{C.isBull ? "LONG" : "SHORT"}} TARGET HIT`, 14, 18);
+        ctx.restore();
+      }}
+    }}
+
+    if (!paused) tick++;
+    requestAnimationFrame(render);
+  }}
+
+  setActiveButtons();
+  requestAnimationFrame(render);
+}})();
+</script>
+</body>
+</html>"""
 
 
 def _render_scenario_card(title: str, direction: str, data: dict, cfg: dict, theme: dict) -> None:
@@ -1317,27 +1831,30 @@ def _render_scenario_card(title: str, direction: str, data: dict, cfg: dict, the
     sl_summary = f"{cfg['sl_mode']} ({cfg['sl_mult']}x ATR)" if cfg["sl_mode"] != "Fixed Pips / Points" else "Fixed Points"
     tp_summary = f"1:{cfg['tp_rr']} R:R" if cfg["exit_mode"] == "Fixed Risk:Reward" else cfg["exit_mode"]
 
-    svg = _scenario_svg(direction, theme)
-    card_html = (
-        f'<div style="background:{theme["card"]}; border:1px solid {accent}; border-radius:16px; padding:16px; margin-bottom:12px;">'
-        f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">'
-        f'<span style="font-size:1.05rem; font-weight:800; color:{theme["text"]};">{html.escape(title)}</span>'
-        f'<span style="background:{accent}; color:#020712; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">{badge}</span>'
-        f'</div>'
-        f'{svg}'
-        f'<div style="margin-top:10px; font-size:0.86rem; line-height:1.58; color:{theme["text"]};">'
-        f'<div style="margin-bottom:6px;"><b style="color:{theme["cyan"]};">Trend Filter:</b> {_esc(data.get("trend_filter"))}</div>'
-        f'<div style="margin-bottom:6px;"><b style="color:{accent};">Entry Trigger:</b> {_esc(data.get("entry_trigger"))}</div>'
-        f'<div style="margin-bottom:6px;"><b style="color:{theme["red"]};">Stop Loss:</b> {_esc(sl_summary)} — {_esc(data.get("stop_loss"))}</div>'
-        f'<div style="margin-bottom:6px;"><b style="color:{theme["gold"]};">Exit Engine:</b> {_esc(tp_summary)} — {_esc(data.get("take_profit"))}</div>'
-        f'<div style="margin-bottom:6px;"><b style="color:{theme["muted"]};">Skip / Invalidation:</b> {_esc(data.get("invalidation"))}</div>'
-        f'<div style="padding:8px 10px; border-radius:10px; background:rgba(0,212,255,0.08); border-left:3px solid {accent}; margin-top:8px;">'
-        f'<b>Example Walkthrough:</b> {_esc(data.get("example"))}'
-        f'</div>'
-        f'</div>'
-        f'</div>'
-    )
-    st.markdown(card_html, unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown(
+            f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">'
+            f'<span style="font-size:1.05rem; font-weight:800; color:{theme["text"]};">{html.escape(title)}</span>'
+            f'<span style="background:{accent}; color:#020712; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">{badge}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        # Live animated candlestick replay (auto HTF -> LTF switch + interactive controls)
+        components.html(_build_animated_candle_html(direction, cfg, theme), height=205, scrolling=False)
+
+        details_html = (
+            f'<div style="margin-top:4px; font-size:0.86rem; line-height:1.58; color:{theme["text"]};">'
+            f'<div style="margin-bottom:5px;"><b style="color:{theme["cyan"]};">Trend Filter:</b> {_esc(data.get("trend_filter"))}</div>'
+            f'<div style="margin-bottom:5px;"><b style="color:{accent};">Entry Trigger:</b> {_esc(data.get("entry_trigger"))}</div>'
+            f'<div style="margin-bottom:5px;"><b style="color:{theme["red"]};">Stop Loss:</b> {_esc(sl_summary)} — {_esc(data.get("stop_loss"))}</div>'
+            f'<div style="margin-bottom:5px;"><b style="color:{theme["gold"]};">Exit Engine:</b> {_esc(tp_summary)} — {_esc(data.get("take_profit"))}</div>'
+            f'<div style="margin-bottom:5px;"><b style="color:{theme["muted"]};">Skip / Invalidation:</b> {_esc(data.get("invalidation"))}</div>'
+            f'<div style="padding:8px 10px; border-radius:10px; background:rgba(0,212,255,0.08); border-left:3px solid {accent}; margin-top:8px;">'
+            f'<b>Example Walkthrough:</b> {_esc(data.get("example"))}'
+            f'</div>'
+            f'</div>'
+        )
+        st.markdown(details_html, unsafe_allow_html=True)
 
 
 def _render_readiness_strip(cfg: dict, theme: dict) -> None:
