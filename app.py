@@ -71,14 +71,20 @@ STRATEGY_META = {
 # ==============================================================================
 if "dark_mode" not in st.session_state:
     st.session_state.dark_mode = True
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "📡 Live Terminal"
 
 with st.sidebar:
     st.markdown("## ⚡ Control Center")
-    page = st.radio(
+    _sb_choice = st.radio(
         "Navigation",
         ["📡 Live Terminal", "🛠️ Strategy Creator"],
+        index=0 if st.session_state.active_page == "📡 Live Terminal" else 1,
         label_visibility="collapsed",
     )
+    if _sb_choice != st.session_state.active_page:
+        st.session_state.active_page = _sb_choice
+        st.rerun()
     st.divider()
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
@@ -147,7 +153,7 @@ st.markdown(
         background: transparent !important;
         height: 2.5rem !important;
     }}
-    [data-testid="stToolbar"],
+    [data-testid="stToolbarActions"],
     [data-testid="stStatusWidget"],
     [data-testid="stDecoration"],
     #MainMenu,
@@ -703,7 +709,28 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
     return html
 
 
-if page == "🛠️ Strategy Creator":
+# Always-visible top navigation bar (works even when sidebar is collapsed)
+nav_c1, nav_c2, nav_sp = st.columns([1.4, 1.6, 5.0])
+with nav_c1:
+    if st.button(
+        "📡 Live Terminal",
+        use_container_width=True,
+        type="primary" if st.session_state.active_page == "📡 Live Terminal" else "secondary",
+        key="top_nav_live",
+    ):
+        st.session_state.active_page = "📡 Live Terminal"
+        st.rerun()
+with nav_c2:
+    if st.button(
+        "🛠️ Strategy Creator",
+        use_container_width=True,
+        type="primary" if st.session_state.active_page == "🛠️ Strategy Creator" else "secondary",
+        key="top_nav_creator",
+    ):
+        st.session_state.active_page = "🛠️ Strategy Creator"
+        st.rerun()
+
+if st.session_state.active_page == "🛠️ Strategy Creator":
     render_strategy_creator(T, FIREBASE_BASE)
     st.stop()
 
