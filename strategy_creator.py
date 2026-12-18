@@ -52,31 +52,36 @@ def _get_auth_api_key() -> str:
 
 
 def _discover_available_model(api_key: str) -> str:
-    """Queries available models on the API key and picks the best active flash model."""
+    """Queries available models on the API key and picks the fastest active flash model."""
     cached = st.session_state.get("_resolved_ai_model")
     if cached:
         return cached
     try:
-        resp = requests.get(f"{_AI_API_BASE}?key={api_key}", timeout=12)
+        resp = requests.get(f"{_AI_API_BASE}?key={api_key}", timeout=(8, 15))
         if resp.status_code == 200:
             models = resp.json().get("models") or []
             supported = []
             for m in models:
                 methods = m.get("supportedGenerationMethods") or []
                 name = str(m.get("name", "")).replace("models/", "")
-                if "generateContent" in methods and name:
+                low = name.lower()
+                if (
+                    "generateContent" in methods
+                    and name
+                    and not any(bad in low for bad in ("tts", "image", "audio", "embedding", "aqa", "vision", "thinking"))
+                ):
                     supported.append(name)
-            # Prefer flash models first (fast + generous free quota), newest version first
+            # Prefer fast flash-lite / flash models first to prevent timeouts
             for pref in (
-                "flash-latest",
-                "3.5-flash",
-                "3.0-flash",
-                "3-flash",
+                "2.5-flash-lite",
+                "3.5-flash-lite",
+                "2.0-flash-lite",
                 "2.5-flash",
                 "2.0-flash",
+                "flash-latest",
                 "flash",
             ):
-                matches = [n for n in supported if pref in n.lower() and "tts" not in n.lower() and "image" not in n.lower()]
+                matches = [n for n in supported if pref in n.lower()]
                 if matches:
                     chosen = matches[0]
                     st.session_state["_resolved_ai_model"] = chosen
@@ -89,8 +94,33 @@ def _discover_available_model(api_key: str) -> str:
     return _DEFAULT_AI_MODEL
 
 
-def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool = False) -> tuple[bool, str]:
-    """Calls the configured AI backend via REST with automatic model discovery on 404."""
+def _build_clean_contents(messages: list[dict]) -> list[dict]:
+    """Ensures contents always start with a user turn and merge consecutive same-role turns."""
+    cleaned = []
+    for msg in messages:
+        text = str(msg.get("content", "")).strip()
+        if not text:
+            continue
+        # Skip previous transient error strings so they never pollute context
+        if text.startswith("AI engine ") or text.startswith("Could not reach the AI engine"):
+            continue
+        role = "user" if msg.get("role") == "user" else "model"
+        if not cleaned and role != "user":
+            continue
+        if cleaned and cleaned[-1]["role"] == role:
+            cleaned[-1]["parts"][0]["text"] += "\n\n" + text
+        else:
+            cleaned.append({"role": role, "parts": [{"text": text}]})
+    return cleaned
+
+
+def _call_ai_engine(
+    system_prompt: str,
+    messages: list[dict],
+    expect_json: bool = False,
+    max_tokens: int = 2048,
+) -> tuple[bool, str]:
+    """Calls the configured AI backend via REST with fast response tuning and automatic model fallback."""
     api_key = _get_ai_api_key()
     if not api_key:
         return (
@@ -98,20 +128,9 @@ def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool 
             "AI engine key is not configured yet. Add `AI_API_KEY` in your app Secrets to enable AI responses.",
         )
 
-    contents = []
-    for msg in messages:
-        role = "user" if msg.get("role") == "user" else "model"
-        contents.append({"role": role, "parts": [{"text": str(msg.get("content", ""))}]})
-
-    gen_cfg = {"temperature": 0.25 if expect_json else 0.2}
-    if expect_json:
-        gen_cfg["responseMimeType"] = "application/json"
-
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-        "generationConfig": gen_cfg,
-    }
+    contents = _build_clean_contents(messages)
+    if not contents:
+        return False, "Please enter a strategy description first."
 
     override = _get_secret(("AI_MODEL",), "")
     candidates_to_try = []
@@ -119,13 +138,13 @@ def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool 
         candidates_to_try.append(override)
     if st.session_state.get("_resolved_ai_model"):
         candidates_to_try.append(st.session_state["_resolved_ai_model"])
-    candidates_to_try.extend(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+    # Try fastest lite models first, then standard flash
+    candidates_to_try.extend(["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"])
 
-    # Deduplicate preserving order
     seen = set()
     ordered_models = [m for m in candidates_to_try if m and not (m in seen or seen.add(m))]
 
-    last_status = None
+    last_err = "AI engine timed out. Please try again."
     discovered_tried = False
 
     idx = 0
@@ -133,10 +152,32 @@ def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool 
         model = ordered_models[idx]
         idx += 1
         url = f"{_AI_API_BASE}/{model}:generateContent?key={api_key}"
+
+        gen_cfg = {
+            "temperature": 0.25 if expect_json else 0.2,
+            "maxOutputTokens": max_tokens,
+        }
+        if expect_json:
+            gen_cfg["responseMimeType"] = "application/json"
+        # Disable slow internal reasoning overhead on 2.5-flash for snappy UI responses
+        if "2.5-flash" in model.lower() and max_tokens <= 4096:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": contents,
+            "generationConfig": gen_cfg,
+        }
+
         try:
-            resp = requests.post(url, json=payload, timeout=45)
-            last_status = resp.status_code
+            resp = requests.post(url, json=payload, timeout=(10, 90))
+            # If thinkingConfig is rejected by a specific model variant, retry once without it
+            if resp.status_code == 400 and "thinkingConfig" in gen_cfg:
+                gen_cfg.pop("thinkingConfig", None)
+                resp = requests.post(url, json=payload, timeout=(10, 90))
+
             if resp.status_code == 404:
+                last_err = "AI model not found on this API key."
                 if not discovered_tried:
                     discovered_tried = True
                     st.session_state.pop("_resolved_ai_model", None)
@@ -145,8 +186,14 @@ def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool 
                         seen.add(found)
                         ordered_models.insert(idx, found)
                 continue
+
+            if resp.status_code == 429:
+                last_err = "AI rate limit reached (429). Wait a few seconds and try again."
+                continue
+
             if resp.status_code != 200:
                 return False, f"AI engine returned status {resp.status_code}. Please check your API key and quota."
+
             st.session_state["_resolved_ai_model"] = model
             data = resp.json()
             cands = data.get("candidates") or []
@@ -156,11 +203,13 @@ def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool 
             text = "".join(str(p.get("text", "")) for p in parts).strip()
             return (True, text) if text else (False, "AI engine returned no text. Please try again.")
         except requests.Timeout:
-            return False, "AI engine timed out. Please try again."
+            last_err = "AI engine took too long to respond. Try a shorter prompt or try again."
+            continue
         except Exception:
-            return False, "Could not reach the AI engine. Please check your network connection and try again."
+            last_err = "Could not reach the AI engine. Please check your network connection and try again."
+            continue
 
-    return False, f"AI engine returned status {last_status or 404}. No compatible model was found for this API key."
+    return False, last_err
 
 
 # ==============================================================================
@@ -579,6 +628,7 @@ def _render_built_strategy_card(strategy: dict, theme: dict, db_base: str, user:
                                         }
                                     ],
                                     expect_json=False,
+                                    max_tokens=8192,
                                 )
                             if ok:
                                 strategy["mq5_code"] = _strip_code_fences(fixed)
@@ -626,6 +676,7 @@ def _render_built_strategy_card(strategy: dict, theme: dict, db_base: str, user:
                                         }
                                     ],
                                     expect_json=False,
+                                    max_tokens=8192,
                                 )
                             if ok:
                                 strategy["pine_code"] = _strip_code_fences(fixed)
@@ -903,6 +954,7 @@ def render_strategy_creator(theme: dict, db_base: str, user: dict | None = None)
                             _BUILD_SYSTEM_PROMPT,
                             [{"role": "user", "content": build_prompt}],
                             expect_json=True,
+                            max_tokens=8192,
                         )
                     if ok:
                         built_json = _parse_json_safe(raw_code)
