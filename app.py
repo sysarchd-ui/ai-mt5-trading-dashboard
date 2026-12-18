@@ -10,6 +10,7 @@ import pandas as pd
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
+from strategy_creator import render_strategy_creator
 
 # ==============================================================================
 # 1. CONFIGURATION
@@ -73,6 +74,12 @@ if "dark_mode" not in st.session_state:
 
 with st.sidebar:
     st.markdown("## ⚡ Control Center")
+    page = st.radio(
+        "Navigation",
+        ["📡 Live Terminal", "🛠️ Strategy Creator"],
+        label_visibility="collapsed",
+    )
+    st.divider()
     dark_mode = st.toggle("🌙 Dark Mode", value=st.session_state.dark_mode)
     st.session_state.dark_mode = dark_mode
     auto_refresh = st.toggle("🔄 Live Auto-Refresh (2s)", value=True)
@@ -695,6 +702,10 @@ def render_ai_brain_visualizer(brain_state: dict, signal_data: dict, theme: dict
     """
     return html
 
+
+if page == "🛠️ Strategy Creator":
+    render_strategy_creator(T, FIREBASE_BASE)
+    st.stop()
 
 # ==============================================================================
 # 5. LOAD LIVE DATA
