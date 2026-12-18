@@ -566,7 +566,7 @@ def _render_built_strategy_card(strategy: dict, theme: dict, db_base: str, user:
 # ==============================================================================
 # 6. STEP 1: ACCOUNT LOGIN GATE
 # ==============================================================================
-def _render_auth_gate(theme: dict) -> dict | None:
+def ensure_authenticated(theme: dict) -> dict | None:
     user = st.session_state.get("auth_user")
     if user:
         return user
@@ -575,7 +575,7 @@ def _render_auth_gate(theme: dict) -> dict | None:
         f"""
         <div style="background:{theme['card']}; border:1px solid {theme['border']}; border-radius:18px; padding:22px; max-width:540px; margin:16px auto;">
           <div style="font-size:1.35rem; font-weight:800; color:{theme['text']}; margin-bottom:4px;">🔐 Account Sign In</div>
-          <div style="font-size:0.86rem; color:{theme['muted']};">Sign in to access your personal AI Strategy Creator and saved trading bots.</div>
+          <div style="font-size:0.86rem; color:{theme['muted']};">Sign in once to access both your Live Terminal and AI Strategy Creator.</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -626,7 +626,7 @@ def _render_auth_gate(theme: dict) -> dict | None:
             )
             with st.form("sc_local_login"):
                 local_email = st.text_input("Your Email / Username", value="trader@local")
-                if st.form_submit_button("Continue to Strategy Creator", use_container_width=True, type="primary"):
+                if st.form_submit_button("Continue to Dashboard", use_container_width=True, type="primary"):
                     st.session_state["auth_user"] = {
                         "uid": "local_" + re.sub(r"[^a-z0-9]", "", local_email.lower())[:16],
                         "email": local_email.strip() or "trader@local",
@@ -641,28 +641,26 @@ def _render_auth_gate(theme: dict) -> dict | None:
 # ==============================================================================
 # 7. MAIN ENTRY POINT CALLED BY app.py
 # ==============================================================================
-def render_strategy_creator(theme: dict, db_base: str) -> None:
-    user = _render_auth_gate(theme)
-    if not user:
-        return
+def sign_out_user() -> None:
+    for k in ("auth_user", "sc_messages", "sc_blueprint", "sc_missing", "sc_ready", "sc_last_built", "local_strategies"):
+        st.session_state.pop(k, None)
+    st.session_state["active_page"] = "📡 Live Terminal"
+    st.rerun()
 
-    # Header bar with user status & Sign Out
-    h_left, h_right = st.columns([4, 1])
-    with h_left:
-        st.markdown(
-            f"<div style='font-size:1.8rem; font-weight:800; color:{theme['text']};'>🛠️ AI Strategy Creator</div>",
-            unsafe_allow_html=True,
-        )
-        mode_tag = "Cloud Account" if user.get("mode") == "cloud" else "Local Session"
-        st.caption(
-            f"Signed in as **{user.get('email')}** ({mode_tag}) · "
-            "Describe your strategy → Preview Bullish & Bearish scenarios → Build for MT5 & TradingView"
-        )
-    with h_right:
-        if st.button("Sign Out", use_container_width=True, key="sc_sign_out"):
-            for k in ("auth_user", "sc_messages", "sc_blueprint", "sc_missing", "sc_ready", "sc_last_built"):
-                st.session_state.pop(k, None)
-            st.rerun()
+
+def render_strategy_creator(theme: dict, db_base: str, user: dict | None = None) -> None:
+    if not user:
+        user = ensure_authenticated(theme)
+        if not user:
+            return
+
+    st.markdown(
+        f"<div style='font-size:1.8rem; font-weight:800; color:{theme['text']};'>🛠️ AI Strategy Creator</div>",
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "Describe your strategy → Preview Bullish & Bearish scenarios → Build for MT5 & TradingView"
+    )
 
     # Initialize chat & blueprint state
     if "sc_messages" not in st.session_state:
