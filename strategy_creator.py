@@ -51,17 +51,52 @@ def _get_auth_api_key() -> str:
     return _get_secret(("AUTH_API_KEY", "FIREBASE_WEB_API_KEY"))
 
 
+def _discover_available_model(api_key: str) -> str:
+    """Queries available models on the API key and picks the best active flash model."""
+    cached = st.session_state.get("_resolved_ai_model")
+    if cached:
+        return cached
+    try:
+        resp = requests.get(f"{_AI_API_BASE}?key={api_key}", timeout=12)
+        if resp.status_code == 200:
+            models = resp.json().get("models") or []
+            supported = []
+            for m in models:
+                methods = m.get("supportedGenerationMethods") or []
+                name = str(m.get("name", "")).replace("models/", "")
+                if "generateContent" in methods and name:
+                    supported.append(name)
+            # Prefer flash models first (fast + generous free quota), newest version first
+            for pref in (
+                "flash-latest",
+                "3.5-flash",
+                "3.0-flash",
+                "3-flash",
+                "2.5-flash",
+                "2.0-flash",
+                "flash",
+            ):
+                matches = [n for n in supported if pref in n.lower() and "tts" not in n.lower() and "image" not in n.lower()]
+                if matches:
+                    chosen = matches[0]
+                    st.session_state["_resolved_ai_model"] = chosen
+                    return chosen
+            if supported:
+                st.session_state["_resolved_ai_model"] = supported[0]
+                return supported[0]
+    except Exception:
+        pass
+    return _DEFAULT_AI_MODEL
+
+
 def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool = False) -> tuple[bool, str]:
-    """Calls the configured AI backend via REST without extra SDK dependencies."""
+    """Calls the configured AI backend via REST with automatic model discovery on 404."""
     api_key = _get_ai_api_key()
     if not api_key:
         return (
             False,
             "AI engine key is not configured yet. Add `AI_API_KEY` in your app Secrets to enable AI responses.",
         )
-
-    model = _get_ai_model()
-    url = f"{_AI_API_BASE}/{model}:generateContent?key={api_key}"
 
     contents = []
     for msg in messages:
@@ -78,21 +113,54 @@ def _call_ai_engine(system_prompt: str, messages: list[dict], expect_json: bool 
         "generationConfig": gen_cfg,
     }
 
-    try:
-        resp = requests.post(url, json=payload, timeout=45)
-        if resp.status_code != 200:
-            return False, f"AI engine returned status {resp.status_code}. Please check your API key and quota."
-        data = resp.json()
-        candidates = data.get("candidates") or []
-        if not candidates:
-            return False, "AI engine returned an empty response. Please rephrase and try again."
-        parts = candidates[0].get("content", {}).get("parts") or []
-        text = "".join(str(p.get("text", "")) for p in parts).strip()
-        return (True, text) if text else (False, "AI engine returned no text. Please try again.")
-    except requests.Timeout:
-        return False, "AI engine timed out. Please try again."
-    except Exception:
-        return False, "Could not reach the AI engine. Please check your network connection and try again."
+    override = _get_secret(("AI_MODEL",), "")
+    candidates_to_try = []
+    if override:
+        candidates_to_try.append(override)
+    if st.session_state.get("_resolved_ai_model"):
+        candidates_to_try.append(st.session_state["_resolved_ai_model"])
+    candidates_to_try.extend(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+
+    # Deduplicate preserving order
+    seen = set()
+    ordered_models = [m for m in candidates_to_try if m and not (m in seen or seen.add(m))]
+
+    last_status = None
+    discovered_tried = False
+
+    idx = 0
+    while idx < len(ordered_models):
+        model = ordered_models[idx]
+        idx += 1
+        url = f"{_AI_API_BASE}/{model}:generateContent?key={api_key}"
+        try:
+            resp = requests.post(url, json=payload, timeout=45)
+            last_status = resp.status_code
+            if resp.status_code == 404:
+                if not discovered_tried:
+                    discovered_tried = True
+                    st.session_state.pop("_resolved_ai_model", None)
+                    found = _discover_available_model(api_key)
+                    if found and found not in seen:
+                        seen.add(found)
+                        ordered_models.insert(idx, found)
+                continue
+            if resp.status_code != 200:
+                return False, f"AI engine returned status {resp.status_code}. Please check your API key and quota."
+            st.session_state["_resolved_ai_model"] = model
+            data = resp.json()
+            cands = data.get("candidates") or []
+            if not cands:
+                return False, "AI engine returned an empty response. Please rephrase and try again."
+            parts = cands[0].get("content", {}).get("parts") or []
+            text = "".join(str(p.get("text", "")) for p in parts).strip()
+            return (True, text) if text else (False, "AI engine returned no text. Please try again.")
+        except requests.Timeout:
+            return False, "AI engine timed out. Please try again."
+        except Exception:
+            return False, "Could not reach the AI engine. Please check your network connection and try again."
+
+    return False, f"AI engine returned status {last_status or 404}. No compatible model was found for this API key."
 
 
 # ==============================================================================
