@@ -193,6 +193,177 @@ st.markdown(
     section[data-testid="stSidebar"] * {{
         color: {T['text']} !important;
     }}
+
+    /* === HIGH-CONTRAST GLOBAL WIDGET THEME (DARK & LIGHT SAFE) === */
+    .stApp, .stApp p, .stApp span, .stApp label, .stApp li,
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+    [data-testid="stMarkdownContainer"],
+    [data-testid="stMarkdownContainer"] * {{
+        color: {T['text']};
+    }}
+    [data-testid="stCaptionContainer"],
+    [data-testid="stCaptionContainer"] * {{
+        color: {T['muted']} !important;
+    }}
+
+    /* Secondary / Default Buttons (fixes white-on-white!) */
+    button[kind="secondary"],
+    button[data-testid="baseButton-secondary"],
+    [data-testid="stFormSubmitButton"] button[kind="secondary"],
+    [data-testid="stDownloadButton"] button {{
+        background: {('#10233f' if dark_mode else '#ffffff')} !important;
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+        border: 1px solid {('#38bdf8' if dark_mode else '#94a3b8')} !important;
+        border-radius: 10px !important;
+        font-weight: 600 !important;
+    }}
+    button[kind="secondary"] *,
+    button[data-testid="baseButton-secondary"] *,
+    [data-testid="stDownloadButton"] button * {{
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+    }}
+    button[kind="secondary"]:hover,
+    button[data-testid="baseButton-secondary"]:hover,
+    [data-testid="stDownloadButton"] button:hover {{
+        background: {('#19355c' if dark_mode else '#e0f2fe')} !important;
+        border-color: {('#00d4ff' if dark_mode else '#0284c7')} !important;
+    }}
+
+    /* Primary Buttons */
+    button[kind="primary"],
+    button[data-testid="baseButton-primary"],
+    [data-testid="stFormSubmitButton"] button[kind="primary"] {{
+        background: {('linear-gradient(135deg, #0284c7, #0ea5e9)' if dark_mode else '#0284c7')} !important;
+        color: #ffffff !important;
+        border: 1px solid {('#38bdf8' if dark_mode else '#0369a1')} !important;
+        border-radius: 10px !important;
+        font-weight: 700 !important;
+    }}
+    button[kind="primary"] *,
+    button[data-testid="baseButton-primary"] *,
+    [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
+        color: #ffffff !important;
+    }}
+    button[kind="primary"]:hover,
+    button[data-testid="baseButton-primary"]:hover {{
+        background: {('linear-gradient(135deg, #0369a1, #0284c7)' if dark_mode else '#0369a1')} !important;
+    }}
+
+    /* Tabs */
+    [data-testid="stTabs"] [role="tablist"] {{
+        border-bottom: 1px solid {('#1e3a5f' if dark_mode else '#cbd5e1')} !important;
+    }}
+    [data-testid="stTabs"] button[role="tab"] {{
+        color: {('#94a3b8' if dark_mode else '#475569')} !important;
+        font-weight: 600 !important;
+    }}
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
+        color: {('#38bdf8' if dark_mode else '#0284c7')} !important;
+        border-bottom-color: {('#38bdf8' if dark_mode else '#0284c7')} !important;
+    }}
+    [data-testid="stTabs"] button[role="tab"] p {{
+        color: inherit !important;
+    }}
+
+    /* Expanders (fixes white header strip!) */
+    [data-testid="stExpander"] {{
+        background: {('#0a192f' if dark_mode else '#ffffff')} !important;
+        border: 1px solid {('#1e3a5f' if dark_mode else '#cbd5e1')} !important;
+        border-radius: 12px !important;
+        overflow: hidden;
+    }}
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] summary:hover {{
+        background: {('#10233f' if dark_mode else '#f1f5f9')} !important;
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+        padding: 10px 14px !important;
+    }}
+    [data-testid="stExpander"] summary *,
+    [data-testid="stExpander"] details > div * {{
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+    }}
+
+    /* Chat Messages & Chat Input */
+    [data-testid="stChatMessage"] {{
+        background: {('#0f2342' if dark_mode else '#f1f5f9')} !important;
+        border: 1px solid {('#1e3a5f' if dark_mode else '#cbd5e1')} !important;
+        border-radius: 12px !important;
+        padding: 10px 14px !important;
+        margin-bottom: 8px !important;
+    }}
+    [data-testid="stChatMessage"] * {{
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+    }}
+    [data-testid="stChatInput"],
+    [data-testid="stChatInput"] > div {{
+        background: {('#0f2342' if dark_mode else '#ffffff')} !important;
+        border-color: {('#38bdf8' if dark_mode else '#94a3b8')} !important;
+        border-radius: 12px !important;
+    }}
+    [data-testid="stChatInput"] textarea {{
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+        caret-color: {('#38bdf8' if dark_mode else '#0284c7')} !important;
+        background: transparent !important;
+    }}
+    [data-testid="stChatInput"] textarea::placeholder {{
+        color: {('#94a3b8' if dark_mode else '#64748b')} !important;
+    }}
+    [data-testid="stChatInputSubmitButton"] {{
+        background: {('#0284c7' if dark_mode else '#0284c7')} !important;
+        color: #ffffff !important;
+        border-radius: 8px !important;
+    }}
+
+    /* Inputs, Number Inputs, Textareas, Selectboxes */
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    textarea,
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="input"] > div,
+    div[data-baseweb="base-input"] {{
+        background: {('#0f2342' if dark_mode else '#ffffff')} !important;
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+        border-color: {('#2a4b7c' if dark_mode else '#cbd5e1')} !important;
+    }}
+    div[data-baseweb="select"] * {{
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+    }}
+    ul[role="listbox"],
+    ul[role="listbox"] li {{
+        background: {('#0f2342' if dark_mode else '#ffffff')} !important;
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+    }}
+    ul[role="listbox"] li:hover {{
+        background: {('#1e3a5f' if dark_mode else '#e0f2fe')} !important;
+    }}
+    [data-testid="stNumberInput"] button {{
+        background: {('#163156' if dark_mode else '#f1f5f9')} !important;
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+        border-color: {('#2a4b7c' if dark_mode else '#cbd5e1')} !important;
+    }}
+    [data-testid="stForm"] {{
+        background: {('#0a192f' if dark_mode else '#ffffff')} !important;
+        border: 1px solid {('#1e3a5f' if dark_mode else '#cbd5e1')} !important;
+        border-radius: 14px !important;
+        padding: 16px !important;
+    }}
+    [data-testid="stMetric"] label,
+    [data-testid="stMetric"] [data-testid="stMetricValue"] {{
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+    }}
+    /* Inline code & pre blocks */
+    code {{
+        background: {('#163156' if dark_mode else '#e2e8f0')} !important;
+        color: {('#7dd3fc' if dark_mode else '#0f172a')} !important;
+        border-radius: 5px !important;
+    }}
+    /* Sidebar input / button polish */
+    section[data-testid="stSidebar"] button[kind="secondary"] {{
+        background: {('#10233f' if dark_mode else '#ffffff')} !important;
+        color: {('#f1f5f9' if dark_mode else '#0f172a')} !important;
+        border: 1px solid {('#38bdf8' if dark_mode else '#94a3b8')} !important;
+    }}
     @keyframes pulseBeacon {{
         0%, 100% {{ transform: scale(1); box-shadow: 0 0 0 0 {T['cyan_soft']}; }}
         50% {{ transform: scale(1.22); box-shadow: 0 0 0 9px rgba(0,212,255,0); }}
