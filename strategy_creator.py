@@ -221,6 +221,18 @@ def _call_ai_engine(
                 last_err = "AI rate limit reached (429). Wait a few seconds and try again."
                 continue
 
+            if resp.status_code in (500, 502, 503, 504):
+                last_err = f"AI engine is temporarily busy (HTTP {resp.status_code}). Please try again in a few seconds."
+                st.session_state.pop("_resolved_ai_model", None)
+                if not retried_discovery:
+                    retried_discovery = True
+                    live_models, _ = _list_available_models(api_key)
+                    for m in live_models[:6]:
+                        if m not in seen:
+                            seen.add(m)
+                            ordered.append(m)
+                continue
+
             if resp.status_code != 200:
                 try:
                     raw_err = resp.json().get("error", {}).get("message", resp.text)
