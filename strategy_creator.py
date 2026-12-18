@@ -640,19 +640,38 @@ def _parse_json_safe(raw: str) -> dict | None:
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
-    try:
-        obj = json.loads(cleaned)
-        return obj if isinstance(obj, dict) else None
-    except Exception:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end > start:
+    # Remove trailing commas before } or ] (common LLM JSON quirk)
+    def _try_load(text: str) -> dict | None:
+        try:
+            obj = json.loads(text)
+            return obj if isinstance(obj, dict) else None
+        except Exception:
+            fixed = re.sub(r",\s*([}\]])", r"\1", text)
             try:
-                obj = json.loads(cleaned[start : end + 1])
+                obj = json.loads(fixed)
                 return obj if isinstance(obj, dict) else None
             except Exception:
                 return None
+
+    res = _try_load(cleaned)
+    if res:
+        return res
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        return _try_load(cleaned[start : end + 1])
     return None
+
+
+def _friendly_chat_fallback(raw: str) -> str:
+    """Never show raw JSON braces to the user inside a chat bubble."""
+    m = re.search(r'"assistant_reply"\s*:\s*"((?:[^"\\]|\\.)*)"', raw)
+    if m:
+        return m.group(1).replace('\"', '"').replace("\n", " ").strip()
+    stripped = raw.strip()
+    if stripped.startswith("{") or '"config"' in stripped:
+        return "I updated your strategy rules based on your message. Check the preview cards below and tell me if you'd like any tweaks."
+    return stripped
 
 
 def _strip_code_fences(raw: str) -> str:
@@ -1231,46 +1250,48 @@ def _scenario_svg(direction: str, theme: dict) -> str:
     cyan = theme["cyan"]
 
     if is_bull:
-        return f"""
-        <svg viewBox="0 0 360 116" width="100%" height="106" xmlns="http://www.w3.org/2000/svg">
-          <rect x="0" y="0" width="360" height="116" rx="10" fill="rgba(2,12,30,0.35)" stroke="{theme['border']}" stroke-width="1"/>
-          <line x1="18" y1="22" x2="342" y2="22" stroke="{accent}" stroke-width="1.2" stroke-dasharray="4 3"/>
-          <text x="336" y="17" text-anchor="end" fill="{accent}" font-size="10" font-family="sans-serif">Take Profit / Trail</text>
-          <line x1="18" y1="66" x2="342" y2="66" stroke="{cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>
-          <text x="336" y="61" text-anchor="end" fill="{cyan}" font-size="10" font-family="sans-serif">BUY Trigger</text>
-          <line x1="18" y1="96" x2="342" y2="96" stroke="{opp}" stroke-width="1.2" stroke-dasharray="4 3"/>
-          <text x="336" y="109" text-anchor="end" fill="{opp}" font-size="10" font-family="sans-serif">Stop Loss</text>
-          <path d="M 24 92 Q 110 84 190 64 T 320 30" fill="none" stroke="{muted}" stroke-width="1.3" opacity="0.6"/>
-          <rect x="48" y="74" width="10" height="14" rx="2" fill="{opp}"/>
-          <rect x="76" y="78" width="10" height="12" rx="2" fill="{opp}"/>
-          <rect x="104" y="72" width="10" height="16" rx="2" fill="{accent}"/>
-          <rect x="132" y="58" width="12" height="22" rx="2" fill="{accent}"/>
-          <circle cx="138" cy="66" r="4" fill="{cyan}" stroke="{text_col}" stroke-width="1"/>
-          <rect x="164" y="46" width="10" height="18" rx="2" fill="{accent}"/>
-          <rect x="192" y="32" width="10" height="20" rx="2" fill="{accent}"/>
-          <rect x="220" y="22" width="10" height="16" rx="2" fill="{accent}"/>
-        </svg>
-        """
-    return f"""
-    <svg viewBox="0 0 360 116" width="100%" height="106" xmlns="http://www.w3.org/2000/svg">
-      <rect x="0" y="0" width="360" height="116" rx="10" fill="rgba(2,12,30,0.35)" stroke="{theme['border']}" stroke-width="1"/>
-      <line x1="18" y1="20" x2="342" y2="20" stroke="{opp}" stroke-width="1.2" stroke-dasharray="4 3"/>
-      <text x="336" y="15" text-anchor="end" fill="{opp}" font-size="10" font-family="sans-serif">Stop Loss</text>
-      <line x1="18" y1="52" x2="342" y2="52" stroke="{cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>
-      <text x="336" y="47" text-anchor="end" fill="{cyan}" font-size="10" font-family="sans-serif">SELL Trigger</text>
-      <line x1="18" y1="96" x2="342" y2="96" stroke="{accent}" stroke-width="1.2" stroke-dasharray="4 3"/>
-      <text x="336" y="109" text-anchor="end" fill="{accent}" font-size="10" font-family="sans-serif">Take Profit / Trail</text>
-      <path d="M 24 26 Q 110 34 190 54 T 320 86" fill="none" stroke="{muted}" stroke-width="1.3" opacity="0.6"/>
-      <rect x="48" y="28" width="10" height="14" rx="2" fill="{opp}"/>
-      <rect x="76" y="26" width="10" height="12" rx="2" fill="{opp}"/>
-      <rect x="104" y="30" width="10" height="16" rx="2" fill="{accent}"/>
-      <rect x="132" y="40" width="12" height="22" rx="2" fill="{accent}"/>
-      <circle cx="138" cy="52" r="4" fill="{cyan}" stroke="{text_col}" stroke-width="1"/>
-      <rect x="164" y="54" width="10" height="18" rx="2" fill="{accent}"/>
-      <rect x="192" y="66" width="10" height="20" rx="2" fill="{accent}"/>
-      <rect x="220" y="80" width="10" height="16" rx="2" fill="{accent}"/>
-    </svg>
-    """
+        parts = [
+            '<svg viewBox="0 0 360 116" width="100%" height="106" xmlns="http://www.w3.org/2000/svg">',
+            f'<rect x="0" y="0" width="360" height="116" rx="10" fill="rgba(2,12,30,0.45)" stroke="{theme["border"]}" stroke-width="1"/>',
+            f'<line x1="18" y1="22" x2="342" y2="22" stroke="{accent}" stroke-width="1.2" stroke-dasharray="4 3"/>',
+            f'<text x="336" y="17" text-anchor="end" fill="{accent}" font-size="10" font-family="sans-serif">Take Profit / Trail</text>',
+            f'<line x1="18" y1="66" x2="342" y2="66" stroke="{cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>',
+            f'<text x="336" y="61" text-anchor="end" fill="{cyan}" font-size="10" font-family="sans-serif">BUY Trigger</text>',
+            f'<line x1="18" y1="96" x2="342" y2="96" stroke="{opp}" stroke-width="1.2" stroke-dasharray="4 3"/>',
+            f'<text x="336" y="109" text-anchor="end" fill="{opp}" font-size="10" font-family="sans-serif">Stop Loss</text>',
+            f'<path d="M 24 92 Q 110 84 190 64 T 320 30" fill="none" stroke="{muted}" stroke-width="1.3" opacity="0.6"/>',
+            f'<rect x="48" y="74" width="10" height="14" rx="2" fill="{opp}"/>',
+            f'<rect x="76" y="78" width="10" height="12" rx="2" fill="{opp}"/>',
+            f'<rect x="104" y="72" width="10" height="16" rx="2" fill="{accent}"/>',
+            f'<rect x="132" y="58" width="12" height="22" rx="2" fill="{accent}"/>',
+            f'<circle cx="138" cy="66" r="4" fill="{cyan}" stroke="{text_col}" stroke-width="1"/>',
+            f'<rect x="164" y="46" width="10" height="18" rx="2" fill="{accent}"/>',
+            f'<rect x="192" y="32" width="10" height="20" rx="2" fill="{accent}"/>',
+            f'<rect x="220" y="22" width="10" height="16" rx="2" fill="{accent}"/>',
+            '</svg>',
+        ]
+    else:
+        parts = [
+            '<svg viewBox="0 0 360 116" width="100%" height="106" xmlns="http://www.w3.org/2000/svg">',
+            f'<rect x="0" y="0" width="360" height="116" rx="10" fill="rgba(2,12,30,0.45)" stroke="{theme["border"]}" stroke-width="1"/>',
+            f'<line x1="18" y1="20" x2="342" y2="20" stroke="{opp}" stroke-width="1.2" stroke-dasharray="4 3"/>',
+            f'<text x="336" y="15" text-anchor="end" fill="{opp}" font-size="10" font-family="sans-serif">Stop Loss</text>',
+            f'<line x1="18" y1="52" x2="342" y2="52" stroke="{cyan}" stroke-width="1.2" stroke-dasharray="3 3"/>',
+            f'<text x="336" y="47" text-anchor="end" fill="{cyan}" font-size="10" font-family="sans-serif">SELL Trigger</text>',
+            f'<line x1="18" y1="96" x2="342" y2="96" stroke="{accent}" stroke-width="1.2" stroke-dasharray="4 3"/>',
+            f'<text x="336" y="109" text-anchor="end" fill="{accent}" font-size="10" font-family="sans-serif">Take Profit / Trail</text>',
+            f'<path d="M 24 26 Q 110 34 190 54 T 320 86" fill="none" stroke="{muted}" stroke-width="1.3" opacity="0.6"/>',
+            f'<rect x="48" y="28" width="10" height="14" rx="2" fill="{opp}"/>',
+            f'<rect x="76" y="26" width="10" height="12" rx="2" fill="{opp}"/>',
+            f'<rect x="104" y="30" width="10" height="16" rx="2" fill="{accent}"/>',
+            f'<rect x="132" y="40" width="12" height="22" rx="2" fill="{accent}"/>',
+            f'<circle cx="138" cy="52" r="4" fill="{cyan}" stroke="{text_col}" stroke-width="1"/>',
+            f'<rect x="164" y="54" width="10" height="18" rx="2" fill="{accent}"/>',
+            f'<rect x="192" y="66" width="10" height="20" rx="2" fill="{accent}"/>',
+            f'<rect x="220" y="80" width="10" height="16" rx="2" fill="{accent}"/>',
+            '</svg>',
+        ]
+    return "".join(parts)
 
 
 def _render_scenario_card(title: str, direction: str, data: dict, cfg: dict, theme: dict) -> None:
@@ -1279,34 +1300,32 @@ def _render_scenario_card(title: str, direction: str, data: dict, cfg: dict, the
     badge = "LONG / BUY" if is_bull else "SHORT / SELL"
 
     def _esc(val: str) -> str:
-        return html.escape(str(val))
+        return html.escape(str(val or "See form rules above."))
 
     sl_summary = f"{cfg['sl_mode']} ({cfg['sl_mult']}x ATR)" if cfg["sl_mode"] != "Fixed Pips / Points" else "Fixed Points"
     tp_summary = f"1:{cfg['tp_rr']} R:R" if cfg["exit_mode"] == "Fixed Risk:Reward" else cfg["exit_mode"]
 
     svg = _scenario_svg(direction, theme)
-    st.markdown(
-        f"""
-        <div style="background:{theme['card']}; border:1px solid {accent}; border-radius:16px; padding:16px; margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <span style="font-size:1.05rem; font-weight:800; color:{theme['text']};">{title}</span>
-            <span style="background:{accent}; color:#020712; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">{badge}</span>
-          </div>
-          {svg}
-          <div style="margin-top:10px; font-size:0.84rem; line-height:1.55; color:{theme['text']};">
-            <div style="margin-bottom:5px;"><b style="color:{theme['cyan']};">Trend Filter:</b> {_esc(data.get('trend_filter', ''))}</div>
-            <div style="margin-bottom:5px;"><b style="color:{accent};">Entry Trigger:</b> {_esc(data.get('entry_trigger', ''))}</div>
-            <div style="margin-bottom:5px;"><b style="color:{theme['red']};">Stop Loss:</b> {_esc(sl_summary)} — {_esc(data.get('stop_loss', ''))}</div>
-            <div style="margin-bottom:5px;"><b style="color:{theme['gold']};">Exit Engine:</b> {_esc(tp_summary)} — {_esc(data.get('take_profit', ''))}</div>
-            <div style="margin-bottom:5px;"><b style="color:{theme['muted']};">Skip / Invalidation:</b> {_esc(data.get('invalidation', ''))}</div>
-            <div style="padding:8px 10px; border-radius:10px; background:rgba(0,212,255,0.08); border-left:3px solid {accent}; margin-top:8px;">
-              <b>Example Walkthrough:</b> {_esc(data.get('example', ''))}
-            </div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    card_html = (
+        f'<div style="background:{theme["card"]}; border:1px solid {accent}; border-radius:16px; padding:16px; margin-bottom:12px;">'
+        f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">'
+        f'<span style="font-size:1.05rem; font-weight:800; color:{theme["text"]};">{html.escape(title)}</span>'
+        f'<span style="background:{accent}; color:#020712; font-weight:800; font-size:0.72rem; padding:3px 10px; border-radius:999px;">{badge}</span>'
+        f'</div>'
+        f'{svg}'
+        f'<div style="margin-top:10px; font-size:0.86rem; line-height:1.58; color:{theme["text"]};">'
+        f'<div style="margin-bottom:6px;"><b style="color:{theme["cyan"]};">Trend Filter:</b> {_esc(data.get("trend_filter"))}</div>'
+        f'<div style="margin-bottom:6px;"><b style="color:{accent};">Entry Trigger:</b> {_esc(data.get("entry_trigger"))}</div>'
+        f'<div style="margin-bottom:6px;"><b style="color:{theme["red"]};">Stop Loss:</b> {_esc(sl_summary)} — {_esc(data.get("stop_loss"))}</div>'
+        f'<div style="margin-bottom:6px;"><b style="color:{theme["gold"]};">Exit Engine:</b> {_esc(tp_summary)} — {_esc(data.get("take_profit"))}</div>'
+        f'<div style="margin-bottom:6px;"><b style="color:{theme["muted"]};">Skip / Invalidation:</b> {_esc(data.get("invalidation"))}</div>'
+        f'<div style="padding:8px 10px; border-radius:10px; background:rgba(0,212,255,0.08); border-left:3px solid {accent}; margin-top:8px;">'
+        f'<b>Example Walkthrough:</b> {_esc(data.get("example"))}'
+        f'</div>'
+        f'</div>'
+        f'</div>'
     )
+    st.markdown(card_html, unsafe_allow_html=True)
 
 
 def _render_readiness_strip(cfg: dict, theme: dict) -> None:
@@ -1629,7 +1648,8 @@ def render_strategy_creator(theme: dict, db_base: str, user: dict | None = None)
         with chat_box:
             for msg in st.session_state["sc_messages"]:
                 with st.chat_message(msg["role"]):
-                    st.markdown(msg["content"])
+                    content_txt = _friendly_chat_fallback(msg["content"]) if msg.get("role") == "assistant" else msg["content"]
+                    st.markdown(content_txt)
 
         c_input, c_reset = st.columns([6, 1])
         with c_reset:
@@ -1662,7 +1682,7 @@ def render_strategy_creator(theme: dict, db_base: str, user: dict | None = None)
                         }
                     )
                 else:
-                    st.session_state["sc_messages"].append({"role": "assistant", "content": raw})
+                    st.session_state["sc_messages"].append({"role": "assistant", "content": _friendly_chat_fallback(raw)})
             else:
                 st.session_state["sc_messages"].append({"role": "assistant", "content": raw})
             st.rerun()
