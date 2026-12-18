@@ -120,16 +120,23 @@ def _auth_request(mode: str, email: str, password: str) -> tuple[bool, dict | st
                 "id_token": data.get("idToken", ""),
                 "mode": "cloud",
             }
-        err_code = data.get("error", {}).get("message", "Authentication failed.")
-        friendly = {
+        err_code = str(data.get("error", {}).get("message", "UNKNOWN_ERROR"))
+        friendly_map = {
             "EMAIL_NOT_FOUND": "No account found with that email.",
             "INVALID_PASSWORD": "Incorrect password.",
             "INVALID_LOGIN_CREDENTIALS": "Invalid email or password.",
-            "EMAIL_EXISTS": "An account with this email already exists.",
+            "EMAIL_EXISTS": "An account with this email already exists. Try signing in instead.",
             "WEAK_PASSWORD : Password should be at least 6 characters": "Password must be at least 6 characters.",
             "INVALID_EMAIL": "Please enter a valid email address.",
-        }.get(err_code, "Authentication failed. Please check your email and password.")
-        return False, friendly
+            "CONFIGURATION_NOT_FOUND": "Email/Password sign-up is not enabled yet in your Authentication console.",
+            "OPERATION_NOT_ALLOWED": "Email/Password sign-in provider is disabled. Enable it in your Authentication settings.",
+            "ADMIN_ONLY_OPERATION": "New user sign-ups are currently restricted in your Authentication settings.",
+        }
+        if err_code in friendly_map:
+            return False, friendly_map[err_code]
+        if "API key not valid" in err_code or "API_KEY_INVALID" in err_code:
+            return False, "AUTH_API_KEY is invalid. Make sure you pasted the project Web API Key (not the AI API Key)."
+        return False, f"Authentication failed ({err_code})."
     except Exception:
         return False, "Could not connect to the account service. Please try again."
 
